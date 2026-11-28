@@ -97,6 +97,11 @@ export const publicProductQuerySchema = paginationQuerySchema.extend({
     .literal("true")
     .transform(() => true)
     .optional(),
+  // Only products with a live offer (an offerPrice, which is always below the 30-day lowest price).
+  onSale: z
+    .literal("true")
+    .transform(() => true)
+    .optional(),
 });
 
 export const adminProductQuerySchema = paginationQuerySchema.extend({

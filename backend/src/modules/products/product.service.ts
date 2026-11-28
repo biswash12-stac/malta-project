@@ -1,4 +1,4 @@
-import type { QueryFilter, SortOrder } from "mongoose";
+import type { QueryFilter, SortOrder, Types } from "mongoose";
 import { AppError } from "../../utils/app-error.js";
 import type { PaginationQuery } from "../../utils/common.schema.js";
 import { pageOf, skipFor } from "../../utils/pagination.js";
@@ -24,28 +24,83 @@ const PUBLIC_LIST_FIELDS = `${LIST_FIELDS} images.url`;
 const PUBLIC_DETAIL_FIELDS = `${PUBLIC_LIST_FIELDS} description`;
 const ADMIN_FIELDS = `${LIST_FIELDS} images description isActive createdAt updatedAt`;
 
+// Search: whole words (the text index, with word forms) plus the start of any word in either name,
+// so "re" finds "Red Bull" while it is being typed. Each kind is capped, so one search reads at most
+// 2 × SEARCH_CAP ids; the prefix match can't use an index and scans the products the filter allows.
+const SEARCH_CAP = 1000;
+// Bigger than any description-only text score (weight 1), smaller than a whole-word name match
+// (weight 10), so prefixes rank between them and whole words that also match as prefixes come first.
+const PREFIX_SCORE = 5;
+const MAX_SEARCH_TERMS = 10;
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// The term at the start of the name or right after a space, hyphen, slash or bracket.
+const wordStart = (term: string) => ({
+  $regex: `(?:^|[\\s\\-/(])${escapeRegExp(term)}`,
+  $options: "i",
+});
+
+const searchRanking = async (filter: QueryFilter<Product>, q: string) => {
+  const terms = q.split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TERMS);
+  // Every typed word must start a word in the English or the Nepali name.
+  const everyTermStartsAWord = {
+    $and: terms.map((term) => ({
+      $or: [{ nameEn: wordStart(term) }, { nameNp: wordStart(term) }],
+    })),
+  };
+  const [textHits, prefixHits] = await Promise.all([
+    ProductModel.find({ ...filter, $text: { $search: q } }, { score: { $meta: "textScore" } })
+      .select("_id")
+      .sort({ score: { $meta: "textScore" } })
+      .limit(SEARCH_CAP)
+      .lean<{ _id: Types.ObjectId; score: number }[]>(),
+    ProductModel.find({ ...filter, ...everyTermStartsAWord })
+      .select("_id")
+      .limit(SEARCH_CAP)
+      .lean<{ _id: Types.ObjectId }[]>(),
+  ]);
+
+  const scores = new Map<string, number>();
+  for (const { _id, score } of textHits) scores.set(String(_id), score);
+  for (const { _id } of prefixHits) {
+    scores.set(String(_id), (scores.get(String(_id)) ?? 0) + PREFIX_SCORE);
+  }
+  // Best first; equal scores newest first (an ObjectId's hex starts with its creation time).
+  return [...scores]
+    .sort(([a, x], [b, y]) => y - x || (b > a ? 1 : b < a ? -1 : 0))
+    .map(([id]) => id);
+};
+
 const listProducts = async (
   filter: QueryFilter<Product>,
   fields: string,
   categoryFields: string,
   pagination: PaginationQuery & { q?: string | undefined }
 ) => {
-  const fullFilter: QueryFilter<Product> = pagination.q
-    ? { ...filter, $text: { $search: pagination.q } }
-    : filter;
-  const sort: Record<string, SortOrder | { $meta: string }> = pagination.q
-    ? ({ score: { $meta: "textScore" }, _id: -1 } as const)
-    : ({ createdAt: -1, _id: -1 } as const);
+  if (pagination.q) {
+    const ranked = await searchRanking(filter, pagination.q);
+    const start = skipFor(pagination);
+    const pageIds = ranked.slice(start, start + pagination.limit);
+    const docs = await ProductModel.find({ _id: { $in: pageIds } })
+      .select(fields)
+      .populate({ path: "category", select: categoryFields })
+      .lean();
+    const byId = new Map(docs.map((doc) => [String(doc._id), doc]));
+    // A product removed between the two reads simply drops out of this page.
+    const items = pageIds.flatMap((id) => byId.get(id) ?? []);
+    return pageOf(items, ranked.length, pagination);
+  }
 
+  const sort: Record<string, SortOrder> = { createdAt: -1, _id: -1 };
   const [items, total] = await Promise.all([
-    ProductModel.find(fullFilter)
+    ProductModel.find(filter)
       .select(fields)
       .sort(sort)
       .skip(skipFor(pagination))
       .limit(pagination.limit)
       .populate({ path: "category", select: categoryFields })
       .lean(),
-    ProductModel.countDocuments(fullFilter),
+    ProductModel.countDocuments(filter),
   ]);
   return pageOf(items, total, pagination);
 };
@@ -56,8 +111,19 @@ export const notInHiddenCategory = async (): Promise<QueryFilter<Product>> => {
   return hidden.length > 0 ? { category: { $nin: hidden.map(({ _id }) => _id) } } : {};
 };
 
-export const listPublicProducts = async ({ category, featured, ...rest }: PublicProductQuery) => {
-  const filter: QueryFilter<Product> = { isActive: true, ...(featured && { isFeatured: true }) };
+export const listPublicProducts = async ({
+  category,
+  featured,
+  onSale,
+  ...rest
+}: PublicProductQuery) => {
+  const filter: QueryFilter<Product> = {
+    isActive: true,
+    ...(featured && { isFeatured: true }),
+    // offerPrice is null when there is no offer (the default). The model refuses an offer that isn't
+    // below the price, but only in save(), so the $expr guard keeps a record written another way out.
+    ...(onSale && { offerPrice: { $ne: null }, $expr: { $lt: ["$offerPrice", "$price"] } }),
+  };
 
   if (category) {
     const found = await CategoryModel.findOne({ slug: category, isActive: true })
