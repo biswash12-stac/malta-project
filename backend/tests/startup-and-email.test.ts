@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import type { AddressInfo } from "node:net";
+import { networkInterfaces } from "node:os";
 import { after, before, test } from "node:test";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -77,6 +78,41 @@ test("the server starts normally on a clean database, with indexes ready", async
     const indexes = await connection.db?.collection("users").indexes();
     await connection.close();
     assert.ok(indexes?.some((index) => index.name === "email_1" && index.unique));
+  } finally {
+    server.stop();
+  }
+});
+
+const canConnect = (host: string, port: number) =>
+  new Promise<boolean>((resolve) => {
+    const socket = net.connect({ host, port, timeout: 2000 });
+    const finish = (connected: boolean) => {
+      socket.destroy();
+      resolve(connected);
+    };
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+  });
+
+test("outside production the server listens only on this machine, not on the network", async () => {
+  const server = await startServer("listen-host");
+  try {
+    assert.equal(server.listening, true, server.output);
+    assert.match(server.output, new RegExp(`listening on http://127\\.0\\.0\\.1:${server.port}`));
+    assert.equal(await canConnect("127.0.0.1", server.port), true);
+
+    // Every network address of this machine (Wi-Fi, Ethernet, global IPv6) must refuse.
+    const external = Object.values(networkInterfaces())
+      .flat()
+      .filter((address) => address && !address.internal && !address.address.startsWith("fe80:"));
+    for (const address of external) {
+      assert.equal(
+        await canConnect(address!.address, server.port),
+        false,
+        `the API is reachable on ${address!.address}`
+      );
+    }
   } finally {
     server.stop();
   }

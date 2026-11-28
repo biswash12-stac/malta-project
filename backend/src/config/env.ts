@@ -6,7 +6,8 @@
  */
 import "dotenv/config";
 
-import { cleanEnv, str, port, url, num, makeValidator } from "envalid";
+import { cleanEnv, str, port, url, num, bool, host, makeValidator } from "envalid";
+import { isLoopbackMongoUri } from "./local-db.js";
 
 // Custom validator: only accepts mongodb:// or mongodb+srv:// URLs
 const mongoUri = makeValidator<string>((input) => {
@@ -44,8 +45,19 @@ export const env = cleanEnv(process.env, {
     default: 4000,
   }),
 
+  // Address the API listens on. Outside production only this machine (127.0.0.1), so a development
+  // API is never reachable from the Wi-Fi. Production listens on all interfaces, as hosts require.
+  HOST: host({
+    default: "0.0.0.0",
+    devDefault: "127.0.0.1",
+  }),
+
   // MongoDB connection string, must start with mongodb:// or mongodb+srv://
   MONGODB_URI: mongoUri(),
+
+  // Set by the local development workflow (backend/.env.development.local): startup then refuses any
+  // MONGODB_URI that isn't on this machine, so local work can never reach Atlas by mistake.
+  LOCAL_DB_ONLY: bool({ default: false }),
 
   JWT_SECRET: jwtSecret(),
 
@@ -92,6 +104,13 @@ export const env = cleanEnv(process.env, {
     default: "info",
   }),
 });
+
+// The connection string isn't included in the message: it can contain a password.
+if (env.LOCAL_DB_ONLY && !isLoopbackMongoUri(env.MONGODB_URI)) {
+  throw new Error(
+    "LOCAL_DB_ONLY is set, but MONGODB_URI doesn't point at this machine (127.0.0.1, localhost or ::1)"
+  );
+}
 
 // The frontend's exact origin (scheme, host and port), used by both CORS and the Origin check so they
 // can never disagree, e.g. when CLIENT_URL is written with a trailing slash.

@@ -11,13 +11,14 @@ const start = async (): Promise<void> => {
   await connectDB();
 
   // 2. Bind the port.
-  const server = app.listen(env.PORT, (err?: Error) => {
+  const server = app.listen(env.PORT, env.HOST, (err?: Error) => {
     // Express 5 also calls this when binding fails, e.g. the port is already in use.
     if (err) {
-      logger.error(`Could not listen on port ${env.PORT}: ${err.message}`);
+      logger.error(`Could not listen on ${env.HOST}:${env.PORT}: ${err.message}`);
       process.exit(1);
     }
-    logger.info(`Server listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    const shownHost = env.HOST.includes(":") ? `[${env.HOST}]` : env.HOST;
+    logger.info(`Server listening on http://${shownHost}:${env.PORT} (${env.NODE_ENV})`);
   });
 
   // 3. Hourly cleanup of abandoned image uploads (see upload-cleanup.ts). Only with Cloudinary set up.
