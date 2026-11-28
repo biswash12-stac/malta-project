@@ -6,3 +6,10 @@ build/
 # Environment variables and secrets
 .env*
 !.env.example
+
+
+# Graphify generated local index
+graphify-out/
+
+# Local seed data (client files; never commit)
+/seed data/
