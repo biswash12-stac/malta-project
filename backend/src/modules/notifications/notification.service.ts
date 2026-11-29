@@ -131,8 +131,8 @@ export const processDueNotifications = async ({
     );
     if (matchedCount === 0) {
       logger.warn({
-        msg: "Order email claim was lost before its result was saved; another run owns the job",
-        // "sent" here means this run's email was accepted, so the other run may send it again.
+        msg: "Order email result not saved: this run no longer held the job's claim",
+        // "sent": this run's email was accepted; if another run takes the job, it may go out twice.
         outcome: status,
         kind: job.kind,
         order: String(job.order),
