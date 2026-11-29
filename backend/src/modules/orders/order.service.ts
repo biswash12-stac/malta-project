@@ -6,6 +6,10 @@ import { pageOf, skipFor } from "../../utils/pagination.js";
 import { paymentProviders } from "../payments/payment.registry.js";
 import { ProductModel } from "../products/product.model.js";
 import { notInHiddenCategory } from "../products/product.service.js";
+import {
+  createOrderNotifications,
+  wakeNotificationWorker,
+} from "../notifications/notification.service.js";
 import { IdempotencyKeyModel } from "./idempotency-key.model.js";
 import { nextOrderNumber, startOfMaltaDay } from "./order-number.js";
 import { OrderModel, type Order, type OrderHistoryEntry } from "./order.model.js";
@@ -146,9 +150,13 @@ const createOrder = async (
       statusHistory: [{ status: "pending", at: new Date(), by }],
     });
     await created.save({ session });
+    // The emails are queued with the order, so they exist exactly when the order does.
+    await createOrderNotifications(orderId, session);
     return created;
   });
 
+  // After the commit, and not awaited: email never delays or fails a checkout.
+  wakeNotificationWorker();
   await paymentProviders[order.paymentMethod].createPayment(order);
   return getMyOrder(userId, order.id);
 };
