@@ -37,6 +37,7 @@ Validation errors put field messages in `details`. Errors about the input as a w
 | `NOT_FOUND` | 404 | missing resource or route |
 | `CONFLICT` | 409 | duplicate (e.g. email, category name, product English name), or a product edit made from a stale copy after someone else changed its images (reload and retry) |
 | `ITEMS_UNAVAILABLE` | 409 | checkout stock problem; `details.items: [{ productId, available }]` |
+| `PRICES_CHANGED` | 409 | checkout: a line's `price` (the unit price the customer was shown) differs from the current price. Nothing is ordered or reserved, and the `Idempotency-Key` stays free. `details: { items: [{ productId, shownPrice, currentPrice }], subtotal, deliveryFee, total }` at today's prices; send the order again with the new prices to confirm (added 2026-11-29, R-09) |
 | `INVALID_STATUS_TRANSITION` | 409 | an order status change outside the allowed path |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | the same `Idempotency-Key` sent with a different cart |
 | `UPLOAD_EXPIRED` | 409 | a product save uses an image the cleanup job currently holds for deletion: while it deletes the file, and for up to 10 minutes after a failed delete (the delete may still complete). Rarely, also when another edit queues that image's removal at the same moment; retrying the save then works. Upload the image again; if the image should still exist, retrying after about 10 minutes also works |
@@ -155,13 +156,14 @@ Validation errors put field messages in `details`. Errors about the input as a w
 
 | Method and path | Input | Success `data` |
 |---|---|---|
-| `POST /orders` | body `{ items: [{ productId, qty (1–99) }] (1–50 items), delivery: { name (1–100), phone, address (1–300), locality (1–100), note? (≤500) } }`. Strict: no prices or fees. Optional header `Idempotency-Key` (1–255 printable characters, no spaces) | 201 `{ order }` |
+| `POST /orders` | body `{ items: [{ productId, qty (1–99), price }] (1–50 items), delivery: { name (1–100), phone, address (1–300), locality (1–100), note? (≤500) } }`. Strict: no prices or fees. Optional header `Idempotency-Key` (1–255 printable characters, no spaces) | 201 `{ order }` |
 | `GET /orders/mine` | pagination | `{ items: [{ _id, orderNumber, total, status, paymentStatus, estimatedDeliveryDate, createdAt }], pagination }`, newest first |
 | `GET /orders/:id` | own orders only (another user's order is a 404) | `{ order }`, with `items[{ productId, nameSnapshot, unitSnapshot, priceSnapshot, qty }]` and `statusHistory[{ status, at }]` |
 
 **Order emails** (added 2026-11-29; `src/modules/notifications/`): placing an order also queues two emails in the same transaction, one to the customer and one to the shop (`ORDER_NOTIFY_EMAIL`). They are sent afterwards by a background worker, so checkout never waits for email and an email failure never changes the order or its response. Retries back off from 1 minute to 6 hours, up to 8 attempts. No API change.
 
 **Checkout rules** (`src/modules/orders/order.service.ts`):
+- **Shown prices (R-09):** each line must carry `price`, the unit price in cents the customer was shown (`offerPrice ?? price` when the cart was filled). It is only compared, never charged: any difference, up or down, is a 409 `PRICES_CHANGED`, checked after availability (`ITEMS_UNAVAILABLE` comes first) and before the minimum. A missing or invalid `price` is a 400.
 - **Phone:** stored without `+356`, and must be 7 to 15 digits.
 - **Prices:** the offer price is charged when there is one, and each item keeps a copy of its name, unit and price.
 - **Minimum and delivery:** subtotal at least €20.00 (2000). Delivery is €5.00 (500) below €30.00 (3000), and free from €30.00.
