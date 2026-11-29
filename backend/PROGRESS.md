@@ -6,6 +6,8 @@ Nepali grocery e-commerce API. Stack: Express 5, TypeScript, MongoDB Atlas (Mong
 
 ## Where We Are
 
+**Latest (2026-11-29): order emails (V1).** Uncommitted. Placing an order writes two `Notification` jobs (`order-owner`, `order-customer`) in the order's transaction (unique per order and kind), so they exist exactly when the order does. A worker started by `server.ts` (woken after each checkout, never awaited, plus a sweep every minute) claims each job atomically, sends it, and marks it `sent` only when the SMTP server accepted the recipient (`mailer.send` now returns `{ delivered, simulated }`). Failures stay `pending` with backoff (1, 5, 15, 60, 360 minutes; 8 attempts, then `failed` and an error log); no SMTP in development gives `logged`; no owner address gives `skipped`. Delivery is at least once (a crash between acceptance and the status update can repeat one email). A cancelled order's waiting emails are skipped (`ORDER_CANCELLED`); the status is checked just before sending, so a cancellation in the moment between that check and the mail server's acceptance can still let one "received" email through. **New setting `ORDER_NOTIFY_EMAIL`:** required in production (startup fails without it), optional in development. **Deploy:** create the `notifications` indexes with `npm run db:indexes -- --apply --database=<name>` before the first production start. Tests: `order-notifications` 10, `order-notifications-async` 1 (real mailer and schedule, slow local SMTP: checkout answered before delivery), `mailer-acceptance` 1, `order-notify-config` 2; mutation checks on the claim and on acceptance. `npm test` 365/365, Jest 32/32, tsc, Prettier; integration store 12, admin 12, v1 4 on isolated backends. Not done: `backend/.env.example` doesn't list `ORDER_NOTIFY_EMAIL` yet (environment files were left untouched); no real email was sent.
+
 Phase 2 (backend foundation and auth) is finished and merged in [PR #5](https://github.com/biswash12-stac/malta-project/pull/5).
 
 Phase 3 (catalog API) is merged in [PR #6](https://github.com/biswash12-stac/malta-project/pull/6). Signed Cloudinary uploads were tested against the real account.
@@ -363,6 +365,7 @@ Findings, plans and status are in `documentV1/SECURITY_AUDIT.md` §11. Nothing b
 - [ ] Terms, returns and withdrawal wording for online sales
 
 ### Before launch
+- [ ] Before first production start: `npm run db:indexes -- --apply --database=<name>`  (creates the notifications indexes)
 - [ ] Buy the domain and hosting, and host the API on a subdomain such as `api.yourdomain.com`
 - [ ] Security audit 9: create a separate production database, database user and secrets, set only on the hosting server. `backend/.env` syncs to OneDrive, so keep only development values in it
 - [ ] Set `NODE_ENV=production`, `MONGODB_URI`, a new `JWT_SECRET`, a new `TWO_FACTOR_SECRET`, `CLIENT_URL`, `COOKIE_DOMAIN`, `TRUST_PROXY_HOPS`, `GOOGLE_CLIENT_ID`, `SMTP_*`, `MAIL_FROM` and `CLOUDINARY_*` on the server

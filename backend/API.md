@@ -159,6 +159,8 @@ Validation errors put field messages in `details`. Errors about the input as a w
 | `GET /orders/mine` | pagination | `{ items: [{ _id, orderNumber, total, status, paymentStatus, estimatedDeliveryDate, createdAt }], pagination }`, newest first |
 | `GET /orders/:id` | own orders only (another user's order is a 404) | `{ order }`, with `items[{ productId, nameSnapshot, unitSnapshot, priceSnapshot, qty }]` and `statusHistory[{ status, at }]` |
 
+**Order emails** (added 2026-11-29; `src/modules/notifications/`): placing an order also queues two emails in the same transaction, one to the customer and one to the shop (`ORDER_NOTIFY_EMAIL`). They are sent afterwards by a background worker, so checkout never waits for email and an email failure never changes the order or its response. Retries back off from 1 minute to 6 hours, up to 8 attempts. No API change.
+
 **Checkout rules** (`src/modules/orders/order.service.ts`):
 - **Phone:** stored without `+356`, and must be 7 to 15 digits.
 - **Prices:** the offer price is charged when there is one, and each item keeps a copy of its name, unit and price.
