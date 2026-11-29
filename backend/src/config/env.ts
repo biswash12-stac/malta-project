@@ -28,6 +28,13 @@ const twoFactorSecret = makeValidator<string>((input) => {
   throw new Error("TWO_FACTOR_SECRET must be at least 32 characters");
 });
 
+// An email address, or empty (only allowed outside production, see the check below).
+const optionalEmail = makeValidator<string>((input) => {
+  const value = input.trim();
+  if (value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return value;
+  throw new Error("must be an email address");
+});
+
 const proxyHops = makeValidator<number>((input) => {
   const hops = Number(input);
   if (Number.isInteger(hops) && hops >= 0) return hops;
@@ -72,6 +79,9 @@ export const env = cleanEnv(process.env, {
   SMTP_USER: str({ devDefault: "" }),
   SMTP_PASS: str({ devDefault: "" }),
   MAIL_FROM: str({ devDefault: "no-reply@localhost" }),
+  // Where new-order emails go (the shop owner). Required in production; in development an empty value
+  // means the owner's copy is skipped (recorded as such), never sent elsewhere.
+  ORDER_NOTIFY_EMAIL: optionalEmail({ devDefault: "" }),
 
   // From Google Cloud Console. Not a secret: the frontend's sign-in button uses it too.
   GOOGLE_CLIENT_ID: str({ devDefault: "" }),
@@ -104,6 +114,10 @@ export const env = cleanEnv(process.env, {
     default: "info",
   }),
 });
+
+if (env.isProduction && !env.ORDER_NOTIFY_EMAIL) {
+  throw new Error("ORDER_NOTIFY_EMAIL is required in production: new orders would reach nobody");
+}
 
 // The connection string isn't included in the message: it can contain a password.
 if (env.LOCAL_DB_ONLY && !isLoopbackMongoUri(env.MONGODB_URI)) {

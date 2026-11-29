@@ -16,6 +16,7 @@ beforeAll(async () => {
     SMTP_USER: "jest",
     SMTP_PASS: "jest",
     MAIL_FROM: "no-reply@shop.test",
+    ORDER_NOTIFY_EMAIL: "orders@shop.test",
     GOOGLE_CLIENT_ID: "jest-client-id",
     CLOUDINARY_CLOUD_NAME: "jest",
     CLOUDINARY_API_KEY: "jest",

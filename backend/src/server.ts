@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { logger } from "./utils/logger.js";
+import { startNotificationSchedule } from "./modules/notifications/notification.service.js";
 import { startUploadCleanupSchedule } from "./modules/uploads/upload-cleanup.js";
 import { isCloudinaryConfigured } from "./modules/uploads/upload.service.js";
 import mongoose from "mongoose";
@@ -24,7 +25,10 @@ const start = async (): Promise<void> => {
   // 3. Hourly cleanup of abandoned image uploads (see upload-cleanup.ts). Only with Cloudinary set up.
   const stopUploadCleanup = isCloudinaryConfigured() ? startUploadCleanupSchedule() : () => {};
 
-  // 4. Graceful shutdown.
+  // 4. Order emails (see notification.service.ts): sent after checkout, retried every minute.
+  const stopNotifications = startNotificationSchedule();
+
+  // 5. Graceful shutdown.
   //    Render sends SIGTERM before killing the process. We close the HTTP server
   //    (stop accepting new requests), then close the DB (finish in-flight writes),
   //    then exit. If we don't do this, in-flight orders/stock decrements can be
@@ -32,6 +36,7 @@ const start = async (): Promise<void> => {
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`${signal} received — shutting down`);
     stopUploadCleanup();
+    stopNotifications();
 
     server.close(async () => {
       try {

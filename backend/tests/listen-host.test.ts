@@ -41,6 +41,7 @@ const production = {
   SMTP_USER: "user",
   SMTP_PASS: "pass",
   MAIL_FROM: "shop@example.test",
+  ORDER_NOTIFY_EMAIL: "orders@example.test",
   GOOGLE_CLIENT_ID: "client-id",
   CLOUDINARY_CLOUD_NAME: "cloud",
   CLOUDINARY_API_KEY: "key",
