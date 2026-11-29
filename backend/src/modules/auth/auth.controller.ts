@@ -3,7 +3,7 @@ import { env } from "../../config/env.js";
 import { ACCESS_COOKIE } from "../../middlewares/auth.middleware.js";
 import { sendSuccess } from "../../utils/api-response.js";
 import { AppError } from "../../utils/app-error.js";
-import { toPublicUser } from "../users/user.service.js";
+import { toPublicUser, updateUsername } from "../users/user.service.js";
 import {
   finishTwoFactorLogin,
   googleLogin,
@@ -109,6 +109,12 @@ export const logoutHandler = async (req: Request, res: Response) => {
 
 export const meHandler = (req: Request, res: Response) => {
   sendSuccess(res, { user: req.user });
+};
+
+export const updateMeHandler = async (req: Request, res: Response) => {
+  const user = await updateUsername(userIdOf(req), req.body.username);
+  if (!user) throw AppError.unauthorized();
+  sendSuccess(res, { user: toPublicUser(user) });
 };
 
 export const forgotPasswordHandler = (req: Request, res: Response) => {

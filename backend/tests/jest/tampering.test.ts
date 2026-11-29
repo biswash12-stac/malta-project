@@ -13,7 +13,7 @@ import { OrderModel } from "../../src/modules/orders/order.model.js";
 import { UserModel } from "../../src/modules/users/user.model.js";
 import { startTestDb, stopTestDb } from "./helpers/test-db.js";
 
-const PASSWORD = "correct-horse-battery";
+const PASSWORD = "Correct-Horse-Battery-9";
 const JWT_SHAPE = /eyJ[\w-]+\.[\w-]+\.[\w-]+/;
 const OTHER_ID = "507f1f77bcf86cd799439011";
 

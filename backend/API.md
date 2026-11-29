@@ -79,15 +79,16 @@ Validation errors put field messages in `details`. Errors about the input as a w
 
 | Method and path | Auth | Body | Success `data` |
 |---|---|---|---|
-| `POST /auth/register` | none | `{ username (1–100), email, password (8–72 bytes; common passwords rejected) }`. Extra fields such as `role` are ignored | 201 `{ user }`, sets cookies |
+| `POST /auth/register` | none | `{ username (1–100), email, password }`. The password needs at least 8 characters, an uppercase letter (A–Z), a number (0–9) and a special character (not a letter, number or space); at most 72 bytes; common passwords rejected. A 400 lists every unmet rule in `details.password`. Extra fields such as `role` are ignored | 201 `{ user }`, sets cookies |
 | `POST /auth/login` | none | `{ email, password }` | `{ user }` + cookies, or `{ requires2FA: true }` + pending cookie |
 | `POST /auth/google` | none | `{ credential }` (Google ID token) | same as login |
 | `POST /auth/2fa/validate` | pending cookie | `{ code: "123456" }` | `{ user }` + cookies |
 | `POST /auth/refresh` | refresh cookie | none | `{ user }` + new cookies |
 | `POST /auth/logout` | optional | none | `null`. Clears cookies and ends sessions on every device |
 | `GET /auth/me` | login | none | `{ user }` |
+| `PATCH /auth/me` | login | `{ username }` only (trimmed, 1–100 characters); any other field is a 400 `VALIDATION_ERROR` | `{ user }`. Changes only the signed-in user's own name (taken from the session); the session stays valid. Email, role and other fields can't be changed here (client decision, 2026-11-22) |
 | `POST /auth/forgot-password` | none | `{ email }` | `null`, always 200, emails a 30-minute link |
-| `POST /auth/reset-password` | none | `{ token (64 hex), password }` | `null`. Ends all sessions |
+| `POST /auth/reset-password` | none | `{ token (64 hex), password }`. The password follows the register rules. Login doesn't check them, so older passwords keep working | `null`. Ends all sessions |
 | `POST /auth/2fa/enable` | login | none | `null`, emails a code |
 | `POST /auth/2fa/verify` | login | `{ code }` | `{ twoFactorEnabled: true }` |
 | `POST /auth/2fa/disable/request` | login | none | `null`, emails a code |

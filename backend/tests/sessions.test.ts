@@ -13,7 +13,7 @@ let server: Server;
 let base: string;
 let UserModel: typeof import("../src/modules/users/user.model.js").UserModel;
 
-const PASSWORD = "password-123";
+const PASSWORD = "Password-123";
 
 const post = (path: string, body: unknown, cookie?: string) =>
   fetch(`${base}/api/v1/auth/${path}`, {
@@ -88,7 +88,7 @@ after(async () => {
 test("the seed refuses an email a customer registered first", async () => {
   const attackerCookie = await register("owner@shop.example");
 
-  await assertSeedFails("owner@shop.example", "owner-strong-password", /belongs to a customer/);
+  await assertSeedFails("owner@shop.example", "Owner-Strong-Password-4", /belongs to a customer/);
 
   const stored = await UserModel.findOne({ email: "owner@shop.example" }).lean();
   assert.equal(stored?.role, "customer");
@@ -97,25 +97,25 @@ test("the seed refuses an email a customer registered first", async () => {
 });
 
 test("the seed refuses a short password and doesn't create the account", async () => {
-  await assertSeedFails("short@shop.example", "elevenchars", /at least 12 characters/);
+  await assertSeedFails("short@shop.example", "Eleven-Ch4r", /at least 12 characters/);
   assert.equal(await UserModel.countDocuments({ email: "short@shop.example" }), 0);
 });
 
 test("re-running the seed changes the password and ends old admin sessions", async () => {
-  await seed("admin@shop.example", "first-admin-password");
-  const oldCookie = await login("admin@shop.example", "first-admin-password");
+  await seed("admin@shop.example", "First-Admin-Password-1");
+  const oldCookie = await login("admin@shop.example", "First-Admin-Password-1");
   assert.equal(await adminListStatus(oldCookie), 200);
 
-  await seed("admin@shop.example", "second-admin-password");
+  await seed("admin@shop.example", "Second-Admin-Password-2");
 
   assert.equal(await adminListStatus(oldCookie), 401, "stolen token stops working");
   const loginWithOld = await post("login", {
     email: "admin@shop.example",
-    password: "first-admin-password",
+    password: "First-Admin-Password-1",
   });
   assert.equal(loginWithOld.status, 401);
   assert.equal(
-    await adminListStatus(await login("admin@shop.example", "second-admin-password")),
+    await adminListStatus(await login("admin@shop.example", "Second-Admin-Password-2")),
     200
   );
   assert.equal(await UserModel.countDocuments({ email: "admin@shop.example" }), 1);

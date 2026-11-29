@@ -33,7 +33,7 @@ const registerCookie = async (email: string) => {
   const res = await fetch(`${base}/api/v1/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "Test", email, password: "password-123" }),
+    body: JSON.stringify({ username: "Test", email, password: "Password-123" }),
   });
   assert.equal(res.status, 201);
   return res.headers.getSetCookie()[0]?.split(";")[0] ?? "";

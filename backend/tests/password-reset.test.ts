@@ -6,7 +6,7 @@ import { PASSWORD, startAuthApp, type Mail } from "./auth-test-app.js";
 let t: Awaited<ReturnType<typeof startAuthApp>>;
 let count = 0;
 
-const NEW_PASSWORD = "a-brand-new-password";
+const NEW_PASSWORD = "A-Brand-New-Password-7";
 
 const newUser = async () => {
   const client = new t.Client();
@@ -82,7 +82,7 @@ test("reset changes the password, ends all sessions and works once", async () =>
   assert.equal((await client.get("/auth/me")).status, 401, "old access token");
   assert.equal((await client.post("/auth/refresh")).status, 401, "old refresh token");
 
-  const again = await reset(token, "yet-another-password");
+  const again = await reset(token, "Yet-Another-Password-3");
   assert.equal(again.status, 400);
   assert.ok(again.body.error.details.token);
   assert.equal((await new t.Client().login(email, NEW_PASSWORD)).status, 200);
@@ -97,7 +97,7 @@ test("reset changes the password, ends all sessions and works once", async () =>
 test("parallel resets with one token can only succeed once", async () => {
   const { email } = await newUser();
   const token = await requestToken(email);
-  const results = await Promise.all([reset(token), reset(token, "a-different-password")]);
+  const results = await Promise.all([reset(token), reset(token, "A-Different-Password-8")]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
 });
 
@@ -117,6 +117,13 @@ test("bad input is rejected, including weak passwords and old-style URLs", async
   const weak = await reset(token, "pass1234");
   assert.equal(weak.status, 400);
   assert.ok(weak.body.error.details.password);
+
+  // Reset uses the same policy as registration: here only the special character is missing.
+  const noSpecial = await reset(token, "Sunny2Market9"); // gitleaks:allow — synthetic password-policy fixture sent only to this test's in-memory backend; no real account; not a real secret.
+  assert.equal(noSpecial.status, 400);
+  assert.deepEqual(noSpecial.body.error.details.password, [
+    "Password must contain a special character, such as ! @ # $ %",
+  ]);
 
   for (const bad of ["abc", "x".repeat(64), { $ne: "" }, "A".repeat(64)]) {
     const res = await new t.Client().post("/auth/reset-password", {

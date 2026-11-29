@@ -31,7 +31,7 @@ describe("cookies in production", () => {
     const res = await request(app).post("/api/v1/auth/register").send({
       username: "Prod",
       email: "prod@example.com",
-      password: "correct-horse-battery",
+      password: "Correct-Horse-Battery-9",
     });
     expect(res.status).toBe(201);
 

@@ -36,9 +36,21 @@ const COMMON_PASSWORDS = new Set([
 const isTooCommon = (password: string) =>
   COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1*$/su.test(password);
 
+// A special character is anything that is not a letter (accents included), a number or a space.
+const SPECIAL_CHARACTER = /[^\p{L}\p{M}\p{N}\s]/u;
+
+// For new passwords only (registration and password reset). Login doesn't check this policy, so
+// accounts created under the old rules keep their passwords. The frontend shows the same rules
+// (frontend/lib/password-policy.ts); this schema is the authority. Zod reports every rule that fails.
 const newPassword = z
   .string()
-  .min(8)
+  .min(8, "Password must be at least 8 characters")
+  .refine((p) => /[A-Z]/.test(p), "Password must contain an uppercase letter (A–Z)")
+  .refine((p) => /[0-9]/.test(p), "Password must contain a number (0–9)")
+  .refine(
+    (p) => SPECIAL_CHARACTER.test(p),
+    "Password must contain a special character, such as ! @ # $ %"
+  )
   // bcrypt ignores everything past 72 bytes, so a longer password would be silently cut.
   .refine((p) => Buffer.byteLength(p) <= 72, "Password is too long")
   .refine((p) => !isTooCommon(p), "This password is too common");
@@ -48,6 +60,10 @@ export const registerSchema = z.object({
   email,
   password: newPassword,
 });
+
+// Customers may change only their name (client decision, 2026-11-22). Strict, so a role, email, ID or
+// any other field in the body is a 400 instead of being ignored.
+export const updateProfileSchema = z.strictObject({ username: registerSchema.shape.username });
 
 export const forgotPasswordSchema = z.object({ email });
 

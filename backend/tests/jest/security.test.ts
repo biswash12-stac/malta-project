@@ -4,7 +4,7 @@ import { app } from "../../src/app.js";
 import { UserModel } from "../../src/modules/users/user.model.js";
 import { startTestDb, stopTestDb } from "./helpers/test-db.js";
 
-const PASSWORD = "correct-horse-battery";
+const PASSWORD = "Correct-Horse-Battery-9";
 
 beforeAll(startTestDb);
 afterAll(stopTestDb);

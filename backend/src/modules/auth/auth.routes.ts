@@ -20,6 +20,7 @@ import {
   registerHandler,
   requestDisableTwoFactorHandler,
   resetPasswordHandler,
+  updateMeHandler,
   validateTwoFactorHandler,
   verifyTwoFactorHandler,
 } from "./auth.controller.js";
@@ -30,6 +31,7 @@ import {
   registerSchema,
   resetPasswordSchema,
   twoFactorCodeSchema,
+  updateProfileSchema,
 } from "./auth.schema.js";
 
 export const authRoutes = Router();
@@ -56,6 +58,13 @@ authRoutes.post(
 authRoutes.post("/refresh", refreshRateLimit, refreshHandler);
 authRoutes.post("/logout", logoutHandler);
 authRoutes.get("/me", requireAuth, meHandler);
+// The signed-in user's own name; the user is taken from the session only.
+authRoutes.patch(
+  "/me",
+  requireAuth,
+  validateRequest({ body: updateProfileSchema }),
+  updateMeHandler
+);
 
 authRoutes.post(
   "/forgot-password",

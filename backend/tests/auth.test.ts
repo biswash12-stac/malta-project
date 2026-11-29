@@ -19,7 +19,7 @@ let UserModel: typeof import("../src/modules/users/user.model.js").UserModel;
 const customer = {
   username: "Sita Rai",
   email: "sita@example.com",
-  password: "correct-horse-battery",
+  password: "Correct-Horse-Battery-9",
 };
 
 const post = (path: string, body: unknown) =>
@@ -169,7 +169,7 @@ test("seed script creates an admin who can log in, and is safe to re-run", async
         ...process.env,
         ADMIN_USERNAME: "Owner",
         ADMIN_EMAIL: "owner@example.com",
-        ADMIN_PASSWORD: "owner-password-123",
+        ADMIN_PASSWORD: "Owner-Password-123",
       },
     });
   await run();
@@ -178,7 +178,7 @@ test("seed script creates an admin who can log in, and is safe to re-run", async
   assert.equal(await UserModel.countDocuments({ email: "owner@example.com" }), 1);
   const res = await post("/api/v1/auth/login", {
     email: "owner@example.com",
-    password: "owner-password-123",
+    password: "Owner-Password-123",
   });
   assert.equal(res.status, 200);
   assert.equal((await res.json()).data.user.role, "admin");

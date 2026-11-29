@@ -5,7 +5,7 @@ import { mock } from "node:test";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 
-export const PASSWORD = "correct-horse-battery";
+export const PASSWORD = "Correct-Horse-Battery-9";
 
 export type Mail = { to: string; subject: string; text: string };
 

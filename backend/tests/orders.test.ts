@@ -55,7 +55,7 @@ const api = async (
 
 const register = async (email: string) => {
   const res = await api("POST", "/auth/register", {
-    body: { username: "Test", email, password: "password-123" },
+    body: { username: "Test", email, password: "Password-123" },
   });
   assert.equal(res.status, 201);
   return res.setCookies[0]?.split(";")[0] ?? "";

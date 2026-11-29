@@ -19,6 +19,10 @@ export const toPublicUser = (user: UserDocument): PublicUser => ({
 
 export const findUserById = (id: string) => UserModel.findById(id);
 
+// Only the name: the id always comes from the session, never from the request.
+export const updateUsername = (id: string, username: string) =>
+  UserModel.findByIdAndUpdate(id, { $set: { username } }, { new: true, runValidators: true });
+
 // Matches the version too, so an old token can't end sessions that started after it was cancelled.
 export const bumpTokenVersion = (id: string, tokenVersion: number) =>
   UserModel.updateOne(
