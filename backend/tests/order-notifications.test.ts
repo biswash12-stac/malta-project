@@ -9,6 +9,7 @@ import { after, before, beforeEach, mock, test } from "node:test";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import type { mailer, SendResult } from "../src/utils/mailer.js";
+import { withShownPrices } from "./helpers/shown-prices.js";
 
 // The mailer's own input type, so a change to its contract breaks this test's build.
 type Mail = Parameters<typeof mailer.send>[0];
@@ -41,6 +42,7 @@ const api = async (
   body?: unknown,
   headers: Record<string, string> = {}
 ) => {
+  if (method === "POST" && path === "/orders") body = await withShownPrices(body);
   const res = await fetch(`${base}/api/v1${path}`, {
     method,
     headers: {

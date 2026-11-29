@@ -113,7 +113,7 @@ test("checkout answers before the email is delivered; the worker then sends both
     method: "POST",
     headers: { "content-type": "application/json", cookie, "x-forwarded-for": "10.6.0.2" },
     body: JSON.stringify({
-      items: [{ productId: String(product._id), qty: 2 }],
+      items: [{ productId: String(product._id), qty: 2, price: 1250 }],
       delivery: { name: "Ram", phone: "79123456", address: "1 Test Street", locality: "Valletta" },
     }),
   });

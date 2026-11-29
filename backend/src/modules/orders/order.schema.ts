@@ -11,10 +11,16 @@ const orderItemSchema = z.strictObject({
   qty: z.number().int().min(1).max(99),
 });
 
-// Strict: prices, deliveryFee and total are always worked out by the server, so sending them is a 400.
+// Checkout lines also carry the unit price the customer was shown (cents). It is only compared with
+// the current price (a difference is a 409 PRICES_CHANGED for the customer to confirm), never charged.
+const checkoutItemSchema = orderItemSchema.extend({
+  price: z.number().int().positive(),
+});
+
+// Strict: deliveryFee and totals are always worked out by the server, so sending them is a 400.
 export const placeOrderSchema = z.strictObject({
   items: z
-    .array(orderItemSchema)
+    .array(checkoutItemSchema)
     .min(1)
     .max(50)
     .refine(

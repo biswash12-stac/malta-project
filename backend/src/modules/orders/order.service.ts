@@ -117,6 +117,23 @@ const createOrder = async (
       qty: items.find(({ productId }) => productId === String(product._id))?.qty ?? 0,
     }));
     const subtotal = lines.reduce((sum, line) => sum + line.priceSnapshot * line.qty, 0);
+    // R-09: a price that changed since the customer saw it must be confirmed first. Refused before any
+    // stock is reserved, so the checkout key stays free for the confirmed attempt.
+    const changed = lines.flatMap(({ productId, priceSnapshot }) => {
+      const shownPrice = items.find((item) => item.productId === String(productId))?.price;
+      return shownPrice === priceSnapshot
+        ? []
+        : [{ productId: String(productId), shownPrice, currentPrice: priceSnapshot }];
+    });
+    if (changed.length > 0) {
+      const fee = subtotal >= FREE_DELIVERY_FROM_CENTS ? 0 : DELIVERY_FEE_CENTS;
+      throw new AppError(409, "PRICES_CHANGED", "Some prices changed since you saw them", {
+        items: changed,
+        subtotal,
+        deliveryFee: fee,
+        total: subtotal + fee,
+      });
+    }
     if (subtotal < MIN_ORDER_CENTS) {
       throw new AppError(400, "MINIMUM_ORDER_NOT_MET", "The order is below the minimum amount", {
         minimum: MIN_ORDER_CENTS,
