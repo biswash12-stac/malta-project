@@ -61,5 +61,8 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
+      # API client tests (Node 22 runs the .ts files directly; no extra packages).
+      - name: Unit tests
+        run: npm test
       - name: Build
         run: npm run build
