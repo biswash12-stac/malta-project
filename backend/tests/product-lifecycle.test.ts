@@ -95,6 +95,12 @@ before(async () => {
   process.env.NODE_ENV = "test";
   process.env.LOG_LEVEL = "fatal";
   process.env.TRUST_PROXY_HOPS = "1";
+  // Placeholder Cloudinary settings, so the upload cleanup runs (it does nothing when Cloudinary isn't
+  // configured). Nothing reaches Cloudinary: the test mocks cloudinary.destroy. Without these the
+  // result depended on backend/.env, which CI doesn't have.
+  process.env.CLOUDINARY_CLOUD_NAME = "test-cloud";
+  process.env.CLOUDINARY_API_KEY = "test-key";
+  process.env.CLOUDINARY_API_SECRET = "test-secret";
   const { app } = await import("../src/app.js");
   const { connectDB } = await import("../src/config/db.js");
   const { UserModel } = await import("../src/modules/users/user.model.js");

@@ -45,6 +45,13 @@ const explain = async (query: mongoose.Query<unknown, unknown>) => {
 
 before(async () => {
   mongo = await MongoMemoryServer.create();
+  // The product model loads the validated environment. Set it here, as the other test files do, so the
+  // test never depends on backend/.env (absent in CI) and never sees its real values.
+  process.env.MONGODB_URI = mongo.getUri("plans");
+  process.env.JWT_SECRET = "test-secret-".repeat(4);
+  process.env.NODE_ENV = "test";
+  process.env.LOG_LEVEL = "fatal";
+  process.env.TRUST_PROXY_HOPS = "1";
   await mongoose.connect(mongo.getUri("plans"));
   ({ ProductModel } = await import("../src/modules/products/product.model.js"));
   ({ exactSkuFilter } = await import("../src/modules/products/product.service.js"));
