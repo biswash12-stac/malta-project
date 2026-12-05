@@ -4,19 +4,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { gsap } from "gsap";
 
 const slides = [
-  {
-    id: 1,
-    title: "Up to 30% offer",
-    subtitle: "Enjoy our big offer",
-    buttonText: "Shop Now",
-    image: "/images/heroSlider1.png",
-    link: "/products",
-    background: "bg-[#D8FBD5]",
-  },
   {
     id: 2,
     title: "Fresh fruits every day",
@@ -61,6 +51,12 @@ export default function HeroSlider() {
     const elements = [title, subtitle, button, image];
 
     gsap.killTweensOf(elements);
+
+    // Reduced motion: show the slide as it is, without the blur, slide and scale entrance.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gsap.set(elements, { clearProps: "transform,opacity,filter" });
+      return;
+    }
 
     const tl = gsap.timeline();
 
@@ -177,24 +173,53 @@ export default function HeroSlider() {
 
     container.scrollTo({
       left: slide.offsetLeft - container.offsetLeft,
-      behavior: "smooth",
+      // The container's scroll-smooth class would animate an "auto" scroll too, so pick explicitly.
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
     });
 
     setActiveSlide(index);
   };
 
-  const nextSlide = () => {
-    goToSlide((activeSlide + 1) % slides.length);
-  };
-
-  const previousSlide = () => {
-    goToSlide(
-      (activeSlide - 1 + slides.length) % slides.length
-    );
-  };
 
  
+  // Autoplay pauses while the pointer is over the slider or focus is inside it (WCAG 2.2.2), and is
+  // off entirely for people who ask for reduced motion.
+  const [paused, setPaused] = useState(false);
+
+  // Phones swipe instead of using the arrows: when a swipe settles, follow it so the dots and
+  // autoplay continue from the slide actually shown.
   useEffect(() => {
+    const container = sliderRef.current;
+    if (!container) return;
+    const handleScrollEnd = () => {
+      const children = [...container.children] as HTMLElement[];
+      let nearest = 0;
+      children.forEach((child, index) => {
+        const distance = Math.abs(child.offsetLeft - container.offsetLeft - container.scrollLeft);
+        const best = Math.abs(children[nearest].offsetLeft - container.offsetLeft - container.scrollLeft);
+        if (distance < best) nearest = index;
+      });
+      setActiveSlide((current) => (current === nearest ? current : nearest));
+    };
+    // Browsers without `scrollend` (older Safari): treat 150 ms without scrolling as the end.
+    if ("onscrollend" in window) {
+      container.addEventListener("scrollend", handleScrollEnd);
+      return () => container.removeEventListener("scrollend", handleScrollEnd);
+    }
+    let timer: number | undefined;
+    const handleScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(handleScrollEnd, 150);
+    };
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      container.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = setInterval(() => {
       setActiveSlide((current) => {
         const next = (current + 1) % slides.length;
@@ -214,10 +239,22 @@ export default function HeroSlider() {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [paused]);
 
   return (
-    <section className="w-full overflow-hidden py-4">
+    <section
+      className="w-full overflow-hidden py-4"
+      aria-roledescription="carousel"
+      aria-label="Offers"
+      // Real mouse pointers and keyboard focus only: a touch tap fires mouseenter with no matching
+      // mouseleave, and focuses the tapped dot, which would stop autoplay for good on phones.
+      onPointerEnter={(event) => event.pointerType === "mouse" && setPaused(true)}
+      onPointerLeave={(event) => event.pointerType === "mouse" && setPaused(false)}
+      onFocus={(event) => (event.target as HTMLElement).matches(":focus-visible") && setPaused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
+      }}
+    >
       <div className="relative mx-auto w-full">
         <div
           ref={sliderRef}
@@ -226,7 +263,7 @@ export default function HeroSlider() {
           {slides.map((slide, index) => (
             <div
               key={slide.id}
-              className={`relative flex h-[220px] min-w-[88%] snap-start items-center justify-between overflow-hidden rounded-xl px-6 md:h-[300px] md:px-12 lg:min-w-[86%] lg:h-[340px] ${slide.background}`}
+              className={`relative flex h-[220px] min-w-[88%] snap-start items-center justify-between overflow-hidden rounded-xl px-6 md:h-[300px] md:px-16 lg:min-w-[86%] lg:h-[340px] lg:px-20 ${slide.background}`}
             >
              
               <div className="pointer-events-none absolute -right-10 -top-20 h-48 w-48 rounded-full bg-white/20 blur-2xl md:h-72 md:w-72" />
@@ -246,7 +283,7 @@ export default function HeroSlider() {
                   ref={(el) => {
                     subtitleRefs.current[index] = el;
                   }}
-                  className="text-sm font-semibold text-green-700 md:text-lg"
+                  className="text-sm font-semibold text-green-800 md:text-lg"
                 >
                   {slide.subtitle}
                 </p>
@@ -256,7 +293,7 @@ export default function HeroSlider() {
                     buttonRefs.current[index] = el;
                   }}
                   href={slide.link}
-                  className="mt-1 rounded-sm bg-green-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-green-700 md:text-sm"
+                  className="mt-1 rounded-sm bg-green-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-green-800 md:text-sm"
                 >
                   {slide.buttonText}
                 </Link>
@@ -267,13 +304,13 @@ export default function HeroSlider() {
                 ref={(el) => {
                   imageRefs.current[index] = el;
                 }}
-                className="relative mr-1 h-[170px] w-[170px] shrink-0 md:mr-8 md:h-[250px] md:w-[250px] lg:h-[290px] lg:w-[290px]"
+                className="relative mr-1 h-[130px] w-[130px] shrink-0 md:mr-8 md:h-[250px] md:w-[250px] lg:h-[290px] lg:w-[290px]"
               >
                 <Image
                   src={slide.image}
                   alt={slide.title}
                   fill
-                  sizes="(max-width: 768px) 170px, 290px"
+                  sizes="(max-width: 768px) 130px, 290px"
                   className="object-contain"
                   priority={slide.id === 1}
                 />
@@ -283,37 +320,30 @@ export default function HeroSlider() {
         </div>
 
        
-        <button
-          onClick={previousSlide}
-          aria-label="Previous slide"
-          className="absolute left-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-md transition hover:bg-gray-100 md:left-3"
-        >
-          <ChevronLeft size={22} />
-        </button>
-
-        
-        <button
-          onClick={nextSlide}
-          aria-label="Next slide"
-          className="absolute right-2 top-1/2 z-20 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-md transition hover:bg-gray-100 md:right-3"
-        >
-          <ChevronRight size={22} />
-        </button>
+        {/* No arrow buttons (owner's choice): slides move by themselves, by swiping, and with the dots below. */}
       </div>
 
       
-      <div className="mt-4 flex justify-center gap-2">
+      <div className="mt-1 flex justify-center" role="group" aria-label="Choose a slide">
         {slides.map((slide, index) => (
+          // The visible dot stays 8px high; the button around it is a 44×44 tap area.
           <button
+            type="button"
             key={slide.id}
             onClick={() => goToSlide(index)}
             aria-label={`Go to slide ${index + 1}`}
-            className={`h-2 rounded-full transition-all duration-300 ${
-              activeSlide === index
-                ? "w-7 bg-green-600"
-                : "w-2 bg-gray-300"
-            }`}
-          />
+            aria-current={activeSlide === index ? "true" : undefined}
+            className="flex h-11 w-11 items-center justify-center rounded-full"
+          >
+            <span
+              aria-hidden="true"
+              className={`block h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                activeSlide === index
+                  ? "w-7 bg-green-600"
+                  : "w-2 bg-gray-300"
+              }`}
+            />
+          </button>
         ))}
       </div>
     </section>

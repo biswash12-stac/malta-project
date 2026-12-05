@@ -1,29 +1,39 @@
+"use client";
 
+// The home page's category tiles: real categories from GET /categories (no invented names or product
+// counts). Hidden while loading, and if the categories can't be loaded.
 import Link from "next/link";
-import {
-  ArrowRight,
-  Carrot,
-  Apple,
-  Fish,
-  Beef,
-  Milk,
-  Coffee,
-  Cookie,
-} from "lucide-react";
+import ProductImage from "@/components/ui/ProductImage";
+import { useEffect, useRef, useState } from "react";
 
-const categories = [
-  { name: "Vegetables", icon: Carrot, count: "120+ Products" },
-  { name: "Fruits", icon: Apple, count: "85+ Products" },
-  { name: "Seafood", icon: Fish, count: "45+ Products" },
-  { name: "Meat", icon: Beef, count: "60+ Products" },
-  { name: "Dairy", icon: Milk, count: "50+ Products" },
-  { name: "Beverages", icon: Coffee, count: "90+ Products" },
-  { name: "Snacks", icon: Cookie, count: "75+ Products" },
-];
+import { categoryInitials } from "@/lib/category-display";
+import { shopCategoryPath } from "@/lib/navigation";
+import { listCategories } from "@/services/catalog.services";
+import { HOME_CATEGORY_TILES } from "@/lib/catalog-page";
+import type { Category } from "@/types/category";
 
-export default function ShopByCategory() {
+const TILES = HOME_CATEGORY_TILES;
+
+// initial: the server's categories (app/(store)/page.tsx), so the first HTML has the tiles; then no fetch.
+export default function ShopByCategory({ initial }: { initial?: Category[] } = {}) {
+  const [categories, setCategories] = useState<Category[]>(initial?.slice(0, TILES) ?? []);
+  const fromServer = useRef(initial !== undefined);
+
+  useEffect(() => {
+    if (fromServer.current) return;
+    const controller = new AbortController();
+    listCategories(controller.signal)
+      .then((all) => setCategories(all.slice(0, TILES)))
+      .catch(() => {
+        // Nothing to show: the section stays hidden rather than showing made-up categories.
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (categories.length === 0) return null;
+
   return (
-    <section className="bg-[#F3F6EF] py-14 md:py-16">
+    <section className="bg-[#F3EDE1] py-14 md:py-16">
 
       <div className="mx-auto max-w-7xl px-5 md:px-8">
         <div className="mb-9 flex items-center justify-between">
@@ -37,16 +47,16 @@ export default function ShopByCategory() {
               Shop by Category
             </h2>
 
-            <p className="mt-2 text-sm text-gray-500">
+            <p className="mt-2 text-sm text-gray-600">
               Find everything you need in one place.
             </p>
           </div>
 
           <Link
             href="/categories"
-            className="flex items-center gap-2 text-sm font-semibold text-green-700 transition hover:gap-3"
+            className="text-sm font-semibold text-green-700 underline-offset-4 hover:underline"
           >
-            All Categories <ArrowRight size={17} />
+            All Categories
           </Link>
 
         </div>
@@ -55,25 +65,23 @@ export default function ShopByCategory() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
 
           {categories.map((category) => {
-            const Icon = category.icon;
-
             return (
               <Link
-                key={category.name}
-                href={`/categories?name=${encodeURIComponent(category.name)}`}
+                key={category._id}
+                href={shopCategoryPath(category.slug)}
                 className="group flex flex-col items-center justify-center rounded-2xl border border-white bg-white px-3 py-6 text-center transition-all duration-300 hover:-translate-y-1 hover:border-green-300 hover:shadow-md"
               >
-                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#EAF3E5] text-green-700 transition-colors group-hover:bg-green-700 group-hover:text-white">
-                  <Icon size={30} strokeWidth={1.7} />
+                <div className="relative mb-4 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#F3EBDC] text-lg font-bold text-green-800 transition-colors group-hover:bg-green-700 group-hover:text-white">
+                  {category.image?.url ? (
+                    <ProductImage src={category.image.url} alt="" sizes="64px" className="object-cover" />
+                  ) : (
+                    <span aria-hidden="true">{categoryInitials(category.name)}</span>
+                  )}
                 </div>
 
                 <h3 className="text-sm font-semibold text-gray-800">
                   {category.name}
                 </h3>
-
-                <p className="mt-1 text-xs text-gray-400">
-                  {category.count}
-                </p>
               </Link>
             );
           })}

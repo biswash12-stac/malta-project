@@ -4,10 +4,11 @@
 import { useRef } from "react";
 import { gsap } from "gsap";
 import { useGSAP } from "@gsap/react";
+import { SITE_NAME } from "@/lib/site";
 
 export default function BazaarIntro() {
     const introRef = useRef<HTMLDivElement>(null);
-    const logoRef = useRef<HTMLHeadingElement>(null);
+    const logoRef = useRef<HTMLParagraphElement>(null);
     const taglineRef = useRef<HTMLParagraphElement>(null);
     const lineRef = useRef<HTMLDivElement>(null);
     const labelRef = useRef<HTMLSpanElement>(null);
@@ -25,6 +26,15 @@ export default function BazaarIntro() {
 
             if (sessionStorage.getItem("bazaar-intro-played") === "true") {
                 gsap.set(intro, { display: "none" });
+                return;
+            }
+
+            // Skipped for people who ask for reduced motion: a 3-second animated overlay blocks the page.
+            // The hero still gets its "intro complete" signal, so it shows as usual.
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                sessionStorage.setItem("bazaar-intro-played", "true");
+                gsap.set(intro, { display: "none" });
+                window.dispatchEvent(new Event("bazaar:intro-complete"));
                 return;
             }
 
@@ -122,16 +132,17 @@ export default function BazaarIntro() {
             </div>
 
             <div className="relative flex w-full max-w-3xl flex-col items-center px-6">
-                <span className="mb-7 text-[10px] font-medium uppercase tracking-[0.55em] text-white/40">
+                <span className="mb-7 text-[10px] font-medium uppercase tracking-[0.55em] text-white/70">
                     Welcome to
                 </span>
 
-                <h1
+                {/* A <p>, not the page's h1: this overlay is decoration over the home page. */}
+                <p
                     ref={logoRef}
                     className="text-center text-[clamp(3.8rem,13vw,9rem)] font-black leading-none tracking-[-0.075em]"
                 >
-                    BAZAAR<span className="text-[#35C477]">.</span>
-                </h1>
+                    {SITE_NAME.toUpperCase()}<span className="text-[#35C477]">.</span>
+                </p>
 
                 <p
                     ref={taglineRef}
@@ -149,18 +160,18 @@ export default function BazaarIntro() {
 
                 <span
                     ref={labelRef}
-                    className="mt-4 text-[9px] uppercase tracking-[0.4em] text-white/35"
+                    className="mt-4 text-[9px] uppercase tracking-[0.4em] text-white/60"
                 >
                     A better way to shop
                 </span>
             </div>
 
-            <div className="absolute bottom-8 left-8 text-[9px] uppercase tracking-[0.3em] text-white/25">
+            <div className="absolute bottom-8 left-8 text-[9px] uppercase tracking-[0.3em] text-white/60">
                 MALTA.
             </div>
 
-            <div className="absolute bottom-8 right-8 text-[9px] uppercase tracking-[0.3em] text-white/25">
-                EST. BAZAAR
+            <div className="absolute bottom-8 right-8 text-[9px] uppercase tracking-[0.3em] text-white/60">
+                EST. {SITE_NAME.toUpperCase()}
             </div>
         </div>
     );

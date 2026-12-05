@@ -91,6 +91,8 @@ export default function ClientTestimonials() {
       );
 
       if (!headingRef.current || !cards.length) return;
+      // Reduced motion: no entrance or hover animation; everything is shown as it is.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       const heading = headingRef.current;
       const title = heading.querySelector("h2");
@@ -228,10 +230,12 @@ export default function ClientTestimonials() {
     if (!targetCard) return;
 
     const targetPosition = targetCard.offsetLeft;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     gsap.to(container, {
       scrollLeft: targetPosition,
-      duration: 0.8,
+      // Reduced motion: jump straight to the card (onUpdate still runs once and sets the dot).
+      duration: reduceMotion ? 0 : 0.8,
       ease: "power3.inOut",
       overwrite: true,
       onUpdate: () => {
@@ -278,7 +282,7 @@ export default function ClientTestimonials() {
   return (
     <section
       ref={sectionRef}
-      className="bg-[#F0F6F1] py-14 md:py-20"
+      className="bg-[#F3EDE1] py-14 md:py-20"
     >
       <div className="mx-auto max-w-7xl px-5 md:px-8">
 
@@ -301,7 +305,7 @@ export default function ClientTestimonials() {
               type="button"
               onClick={previousSlide}
               aria-label="Previous testimonial"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-gray-700 shadow-sm transition-colors hover:bg-green-600 hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-gray-700 shadow-sm transition-colors hover:bg-green-700 hover:text-white"
             >
               <ChevronLeft size={19} />
             </button>
@@ -310,7 +314,7 @@ export default function ClientTestimonials() {
               type="button"
               onClick={nextSlide}
               aria-label="Next testimonial"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-green-600 text-white shadow-sm transition-colors hover:bg-green-700"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700 text-white shadow-sm transition-colors hover:bg-green-800"
             >
               <ChevronRight size={19} />
             </button>
@@ -333,7 +337,7 @@ export default function ClientTestimonials() {
             >
               <Quote
                 size={25}
-                className="mb-3 fill-green-100 text-green-600"
+                className="mb-3 fill-green-100 text-green-700"
               />
 
               <p className="min-h-[85px] text-sm leading-6 text-gray-600">
@@ -355,7 +359,7 @@ export default function ClientTestimonials() {
                       {item.name}
                     </h3>
 
-                    <p className="text-xs text-gray-400">
+                    <p className="text-xs text-gray-600">
                       {item.role}
                     </p>
                   </div>
@@ -380,8 +384,9 @@ export default function ClientTestimonials() {
         </div>
 
       
-        <div className="mt-5 flex justify-center gap-1.5">
+        <div className="mt-3 flex justify-center" role="group" aria-label="Choose a testimonial">
           {testimonials.map((item, index) => (
+            // The visible dot stays 8px high; the button around it is a 44×44 tap area.
             <button
               key={item.id}
               type="button"
@@ -390,12 +395,17 @@ export default function ClientTestimonials() {
               aria-current={
                 activeIndex === index ? "true" : undefined
               }
-              className={`h-2 rounded-full transition-all duration-300 ${
-                activeIndex === index
-                  ? "w-6 bg-green-600"
-                  : "w-2 bg-green-200 hover:bg-green-400"
-              }`}
-            />
+              className="group flex h-11 w-11 items-center justify-center rounded-full"
+            >
+              <span
+                aria-hidden="true"
+                className={`block h-2 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                  activeIndex === index
+                    ? "w-6 bg-green-600"
+                    : "w-2 bg-green-200 group-hover:bg-green-400"
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>

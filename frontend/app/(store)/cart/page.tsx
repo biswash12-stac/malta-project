@@ -3,6 +3,7 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import ProductImage from "@/components/ui/ProductImage";
 import {
   ArrowLeft,
   Minus,
@@ -14,13 +15,17 @@ import {
   Truck,
   ArrowRight,
   PackageCheck,
+  PackageSearch,
 } from "lucide-react";
 
+import { deliveryPreview } from "@/lib/delivery";
+import { formatPrice } from "@/lib/money";
 import {
-  getCart,
+  clearCart as clearStoredCart,
   getCartSnapshot,
   getEmptyCartSnapshot,
-  saveCart,
+  MAX_ITEM_QUANTITY,
+  setCartQuantity,
   subscribeToShopStorage,
   type CartItem,
 } from "@/lib/shop-storage";
@@ -45,58 +50,43 @@ export default function CartPage() {
     0
   );
 
-  
-  const formatPrice = (price: number) =>
-    `Rs. ${price.toLocaleString("en-NP")}`;
+  // Prices in the cart are what the product cost when it was added. The backend reprices every
+  // item when the order is placed, so these figures are an estimate.
+  const preview = deliveryPreview(subtotal);
 
-  
-  const updateQuantity = (productId: number, change: number) => {
-    const currentCart = getCart();
-
-    const updatedCart = currentCart.map((item) =>
-      item.id === productId
-        ? {
-          ...item,
-          quantity: Math.max(1, item.quantity + change),
-        }
-        : item
-    );
-
-    saveCart(updatedCart);
+  const updateQuantity = (productId: string, quantity: number) => {
+    setCartQuantity(productId, Math.max(1, quantity));
   };
 
- 
-  const removeItem = (productId: number) => {
-    const updatedCart = getCart().filter(
-      (item) => item.id !== productId
-    );
-
-    saveCart(updatedCart);
+  const removeItem = (productId: string) => {
+    setCartQuantity(productId, 0);
   };
 
-  
+  // One tap would empty the whole bag with no undo, so ask first (same pattern as the admin pages).
   const clearCart = () => {
-    saveCart([]);
+    const question = totalItems === 1 ? "Remove the item from your cart?" : `Remove all ${totalItems} items from your cart?`;
+    if (!window.confirm(question)) return;
+    clearStoredCart();
   };
 
   
   if (cart.length === 0) {
     return (
-      <main className="flex min-h-[75vh] items-center justify-center bg-[#fafafa] px-5 py-20">
+      <main className="flex min-h-[75vh] items-center justify-center bg-[#FBF7EF] px-5 py-20">
         <div className="mx-auto flex max-w-md flex-col items-center text-center">
-          <div className="mb-7 flex h-24 w-24 items-center justify-center rounded-full bg-[#35C477]/10 text-[#279d5e]">
+          <div className="mb-7 flex h-24 w-24 items-center justify-center rounded-full bg-[#35C477]/10 text-green-700">
             <ShoppingBag size={42} strokeWidth={1.5} />
           </div>
 
-          <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-[#279d5e]">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.25em] text-green-700">
             Your shopping bag
           </p>
 
-          <h1 className="text-3xl font-bold tracking-tight text-[#101A17] sm:text-4xl">
-            Your cart is empty<span className="text-[#35C477]">.</span>
+          <h1 className="text-3xl font-bold tracking-tight text-[#1F1A14] sm:text-4xl">
+            Your cart is empty<span className="text-green-700">.</span>
           </h1>
 
-          <p className="mt-4 text-sm leading-7 text-gray-500">
+          <p className="mt-4 text-sm leading-7 text-gray-600">
             {`Looks like you haven't added anything to your
             shopping cart yet. Explore our fresh products
             and find something you love.`}
@@ -104,7 +94,7 @@ export default function CartPage() {
 
           <Link
             href="/products"
-            className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#101A17] px-7 py-4 text-sm font-semibold text-white transition hover:bg-[#279d5e]"
+            className="mt-8 inline-flex items-center gap-3 rounded-xl bg-[#1F1A14] px-7 py-4 text-sm font-semibold text-white transition hover:bg-green-800"
           >
             <ShoppingBag size={18} />
             Start Shopping
@@ -116,9 +106,9 @@ export default function CartPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#fafafa] text-[#171717]">
+    <main className="min-h-screen bg-[#FBF7EF] text-[#1F1A14]">
 
-      <section className="bg-[#101A17] px-5 py-12 text-white sm:px-8 sm:py-16">
+      <section className="bg-[#1F1A14] px-5 py-12 text-white sm:px-8 sm:py-16">
         <div className="mx-auto max-w-7xl">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.3em] text-[#35C477]">
             Your shopping bag
@@ -147,7 +137,7 @@ export default function CartPage() {
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/products"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 transition hover:text-[#279d5e]"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-green-800"
           >
             <ArrowLeft size={17} />
             Continue Shopping
@@ -156,7 +146,7 @@ export default function CartPage() {
           <button
             type="button"
             onClick={clearCart}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-red-500 transition hover:text-red-700"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 transition hover:text-red-700"
           >
             <Trash2 size={16} />
             Clear Cart
@@ -172,29 +162,34 @@ export default function CartPage() {
                 className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition hover:shadow-md sm:flex-row sm:items-center sm:p-5"
               >
                 <Link
-                  href={`/products/${item.id}`}
-                  className="h-36 w-full shrink-0 overflow-hidden rounded-xl bg-gray-50 sm:h-28 sm:w-28"
+                  href={`/products/${item.slug}`}
+                  className="relative flex h-36 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-50 sm:h-28 sm:w-28"
                 >
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    className="h-full w-full object-cover transition duration-300 hover:scale-105"
-                  />
+                  {item.image ? (
+                    <ProductImage
+                      src={item.image}
+                      alt={item.name}
+                      sizes="(min-width: 640px) 112px, 100vw"
+                      className="object-cover transition duration-300 hover:scale-105"
+                    />
+                  ) : (
+                    <PackageSearch size={32} className="text-gray-300" aria-hidden="true" />
+                  )}
                 </Link>
 
                 <div className="min-w-0 flex-1">
                   <Link
-                    href={`/products/${item.id}`}
-                    className="text-base font-bold text-[#101A17] transition hover:text-[#279d5e]"
+                    href={`/products/${item.slug}`}
+                    className="text-base font-bold text-[#1F1A14] transition hover:text-green-800"
                   >
                     {item.name}
                   </Link>
 
-                  <p className="mt-2 text-sm text-gray-500">
-                    {formatPrice(item.price)} / item
+                  <p className="mt-2 text-sm text-gray-600">
+                    {formatPrice(item.price)} / {item.unit || "item"}
                   </p>
 
-                  <p className="mt-3 text-sm font-bold text-[#279d5e]">
+                  <p className="mt-3 text-sm font-bold text-green-700">
                     {formatPrice(item.price * item.quantity)}
                   </p>
                 </div>
@@ -203,10 +198,10 @@ export default function CartPage() {
                   <div className="flex h-10 items-center overflow-hidden rounded-lg border border-gray-200">
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.id, -1)}
+                      onClick={() => updateQuantity(item.id, item.quantity - 1)}
                       disabled={item.quantity <= 1}
                       aria-label={`Decrease ${item.name} quantity`}
-                      className="flex h-full w-9 items-center justify-center text-gray-500 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
+                      className="flex h-full w-9 items-center justify-center text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <Minus size={15} />
                     </button>
@@ -217,9 +212,10 @@ export default function CartPage() {
 
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.id, 1)}
+                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                      disabled={item.quantity >= MAX_ITEM_QUANTITY}
                       aria-label={`Increase ${item.name} quantity`}
-                      className="flex h-full w-9 items-center justify-center text-gray-500 transition hover:bg-gray-100"
+                      className="flex h-full w-9 items-center justify-center text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       <Plus size={15} />
                     </button>
@@ -228,7 +224,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={() => removeItem(item.id)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-500 transition hover:text-red-700"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 transition hover:text-red-700"
                   >
                     <Trash2 size={14} />
                     Remove
@@ -239,68 +235,91 @@ export default function CartPage() {
           </div>
 
           <aside className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm lg:sticky lg:top-28">
-            <h2 className="text-xl font-bold text-[#101A17]">
+            <h2 className="text-xl font-bold text-[#1F1A14]">
               Order Summary
             </h2>
 
             <div className="mt-7 space-y-5 border-b border-gray-100 pb-6">
               <div className="flex justify-between gap-3 text-sm">
-                <span className="text-gray-500">
+                <span className="text-gray-600">
                   Items ({totalItems})
                 </span>
 
-                <span className="font-semibold text-[#101A17]">
+                <span className="font-semibold text-[#1F1A14]">
                   {formatPrice(subtotal)}
                 </span>
               </div>
 
               <div className="flex justify-between gap-3 text-sm">
-                <span className="text-gray-500">
+                <span className="text-gray-600">
                   Delivery
                 </span>
 
-                <span className="font-medium text-gray-500">
-                  Calculated at checkout
+                <span className="font-medium text-[#1F1A14]">
+                  {preview.fee === 0 ? "Free" : formatPrice(preview.fee)}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center justify-between py-6">
-              <span className="font-bold text-[#101A17]">
-                Subtotal
+              <span className="font-bold text-[#1F1A14]">
+                Estimated total
               </span>
 
-              <span className="text-xl font-bold text-[#101A17]">
-                {formatPrice(subtotal)}
+              <span className="text-xl font-bold text-[#1F1A14]">
+                {formatPrice(preview.total)}
               </span>
             </div>
 
-            <Link
-              href="/checkout"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#101A17] px-5 py-4 text-sm font-bold text-white transition hover:bg-[#279d5e]"
-            >
-              Proceed to Checkout
-              <ArrowRight size={17} />
-            </Link>
+            {!preview.meetsMinimum ? (
+              <p role="status" className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-800">
+                The minimum order is €20.00. Add {formatPrice(preview.shortOfMinimum)} more to check out.
+              </p>
+            ) : preview.shortOfFreeDelivery > 0 ? (
+              <p className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-xs leading-5 text-green-700">
+                Add {formatPrice(preview.shortOfFreeDelivery)} more for free delivery.{" "}
+                <Link href="/delivery" className="font-medium underline">
+                  Delivery details
+                </Link>
+              </p>
+            ) : null}
 
-            <p className="mt-3 text-center text-xs text-gray-400">
-              Review your details before placing your order.
+            {preview.meetsMinimum ? (
+              <Link
+                href="/checkout"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F1A14] px-5 py-4 text-sm font-bold text-white transition hover:bg-green-800"
+              >
+                Proceed to Checkout
+                <ArrowRight size={17} />
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-300 px-5 py-4 text-sm font-bold text-white"
+              >
+                Proceed to Checkout
+                <ArrowRight size={17} />
+              </span>
+            )}
+
+            <p className="mt-3 text-center text-xs text-gray-600">
+              Prices are confirmed when you place your order. Cash on delivery across Malta.
             </p>
 
 
             <div className="mt-7 space-y-4 border-t border-gray-100 pt-6">
-              <div className="flex items-center gap-3 text-xs text-gray-500">
-                <Truck size={18} className="shrink-0 text-[#279d5e]" />
+              <div className="flex items-center gap-3 text-xs text-gray-600">
+                <Truck size={18} className="shrink-0 text-green-700" />
                 Delivery details at checkout
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-gray-500">
-                <ShieldCheck size={18} className="shrink-0 text-[#279d5e]" />
+              <div className="flex items-center gap-3 text-xs text-gray-600">
+                <ShieldCheck size={18} className="shrink-0 text-green-700" />
                 Secure shopping experience
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-gray-500">
-                <PackageCheck size={18} className="shrink-0 text-[#279d5e]" />
+              <div className="flex items-center gap-3 text-xs text-gray-600">
+                <PackageCheck size={18} className="shrink-0 text-green-700" />
                 Carefully packed products
               </div>
             </div>

@@ -3,33 +3,41 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { loginPath } from "@/lib/navigation";
 import {
   UserRound,
   ShieldCheck,
   LockKeyhole,
   Save,
-  Eye,
-  EyeOff,
   CheckCircle,
   AlertCircle,
 } from "lucide-react";
 
+import ChangePasswordForm from "@/components/account/ChangePasswordForm";
 import { useAuth } from "@/context/AuthContext";
+import { apiErrorMessage } from "@/lib/api/client";
+import { PROFILE_NAME_MAX, profileNameError } from "@/lib/profile";
+import {
+  confirmTwoFactorDisable,
+  confirmTwoFactorEnable,
+  requestTwoFactorDisable,
+  requestTwoFactorEnable,
+} from "@/services/auth.services";
 
 export default function AdminSettingsPage() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, endedByLogout } = useAuth();
 
   useEffect(() => {
     if (!isLoading && (!user || user.role !== "admin")) {
-      router.replace("/login");
+      router.replace(user ? "/" : endedByLogout ? "/login" : loginPath("/admin/settings"));
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, router, endedByLogout]);
 
   if (isLoading || !user || user.role !== "admin") {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-gray-500">Loading settings...</p>
+        <p className="text-sm text-gray-600">Loading settings...</p>
       </div>
     );
   }
@@ -42,86 +50,111 @@ function AdminSettingsForm({
 }: {
   user: NonNullable<ReturnType<typeof useAuth>["user"]>;
 }) {
-  const { updateProfile } = useAuth();
+  const { updateProfile, refreshUser } = useAuth();
 
-  const [name, setName] = useState(() => user.name || "");
-  const [phone, setPhone] = useState(() => user.phone || "");
-  const [address, setAddress] = useState(() => user.address || "");
+  const [name, setName] = useState(() => user.username || "");
+  const [profileSaving, setProfileSaving] = useState(false);
 
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  // Real 2FA state comes from the account. Changing it takes an emailed code.
+  const twoFactorEnabled = user.twoFactorEnabled;
+  const [twoFactorStep, setTwoFactorStep] = useState<"idle" | "code">("idle");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorBusy, setTwoFactorBusy] = useState(false);
+  const [twoFactorMessage, setTwoFactorMessage] = useState("");
+  const [twoFactorError, setTwoFactorError] = useState("");
 
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const startTwoFactorChange = async () => {
+    if (twoFactorBusy) return;
+    setTwoFactorError("");
+    setTwoFactorMessage("");
+    setTwoFactorBusy(true);
+    try {
+      await (twoFactorEnabled ? requestTwoFactorDisable() : requestTwoFactorEnable());
+      setTwoFactorStep("code");
+      setTwoFactorMessage(
+        "If a code can be sent right now, it's on its way to your email. It expires in 10 minutes."
+      );
+    } catch (err) {
+      setTwoFactorError(apiErrorMessage(err));
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
 
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
+  const confirmTwoFactorChange = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (twoFactorBusy) return;
+    setTwoFactorError("");
+    if (!/^\d{6}$/.test(twoFactorCode.trim())) {
+      setTwoFactorError("Enter the 6-digit code from your email.");
+      return;
+    }
+    setTwoFactorBusy(true);
+    const wasEnabled = twoFactorEnabled;
+    try {
+      const code = twoFactorCode.trim();
+      await (wasEnabled ? confirmTwoFactorDisable(code) : confirmTwoFactorEnable(code));
+    } catch (err) {
+      setTwoFactorError(apiErrorMessage(err));
+      setTwoFactorBusy(false);
+      return;
+    }
+
+    // The change is saved. A failed reload only delays the switch, so it isn't reported as an error.
+    setTwoFactorStep("idle");
+    setTwoFactorCode("");
+    setTwoFactorMessage(
+      wasEnabled ? "Two-factor authentication is off." : "Two-factor authentication is on."
+    );
+    try {
+      await refreshUser();
+    } catch {
+      setTwoFactorMessage(
+        `${wasEnabled ? "Two-factor authentication is off." : "Two-factor authentication is on."} Reload the page to see the switch update.`
+      );
+    } finally {
+      setTwoFactorBusy(false);
+    }
+  };
+
 
   const [profileMessage, setProfileMessage] = useState("");
   const [profileError, setProfileError] = useState("");
 
-  const [passwordMessage, setPasswordMessage] = useState("");
 
-  const handleProfileSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleProfileSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (profileSaving) return;
 
     setProfileMessage("");
     setProfileError("");
 
-    if (!name.trim()) {
-      setProfileError("Please enter your name.");
+    const invalid = profileNameError(name);
+    if (invalid) {
+      setProfileError(invalid);
       return;
     }
 
-    const success = updateProfile({
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-    });
-
-    if (success) {
-      setProfileMessage("Profile updated successfully.");
-    } else {
-      setProfileError("Unable to update your profile.");
+    setProfileSaving(true);
+    try {
+      await updateProfile(name);
+      setName(name.trim());
+      setProfileMessage("Your name has been updated.");
+    } catch (err) {
+      setProfileError(apiErrorMessage(err));
+    } finally {
+      setProfileSaving(false);
     }
   };
 
-  const handlePasswordSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    setPasswordMessage("");
-
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordMessage("Please complete all password fields.");
-      return;
-    }
-
-    if (newPassword.length < 8) {
-      setPasswordMessage(
-        "New password must contain at least 8 characters.",
-      );
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage(
-        "New password and confirmation do not match.",
-      );
-      return;
-    }
-
-    setPasswordMessage(
-      "Password changes are not connected yet. Backend integration is required.",
-    );
-  };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 pb-10">
+    <div className="mx-auto max-w-5xl space-y-7">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">
           Admin Settings
         </h1>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm text-gray-600">
           Manage your administrator profile and security preferences.
         </p>
       </div>
@@ -136,7 +169,7 @@ function AdminSettingsForm({
             <h2 className="font-semibold text-gray-900">
               Profile Information
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600">
               Update your administrator details.
             </p>
           </div>
@@ -152,7 +185,7 @@ function AdminSettingsForm({
               <p className="font-semibold text-gray-900">
                 {name || "Administrator"}
               </p>
-              <p className="text-sm text-gray-500">{user.email}</p>
+              <p className="text-sm text-gray-600">{user.email}</p>
               <span className="mt-2 inline-block rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
                 Administrator
               </span>
@@ -160,8 +193,11 @@ function AdminSettingsForm({
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Full Name">
+            <FormField label="Full Name" htmlFor="admin-name">
               <input
+                id="admin-name"
+                autoComplete="name"
+                maxLength={PROFILE_NAME_MAX}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Enter your name"
@@ -170,30 +206,12 @@ function AdminSettingsForm({
               />
             </FormField>
 
-            <FormField label="Email Address">
+            <FormField label="Email Address" htmlFor="admin-email">
               <input
+                id="admin-email"
                 value={user.email}
                 readOnly
-                className="settings-input cursor-not-allowed bg-gray-50 text-gray-500"
-              />
-            </FormField>
-
-            <FormField label="Phone Number">
-              <input
-                type="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="Enter phone number"
-                className="settings-input"
-              />
-            </FormField>
-
-            <FormField label="Address">
-              <input
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-                placeholder="Enter your address"
-                className="settings-input"
+                className="settings-input cursor-not-allowed bg-gray-50 text-gray-600"
               />
             </FormField>
           </div>
@@ -209,10 +227,11 @@ function AdminSettingsForm({
           <div className="flex justify-end border-t border-gray-100 pt-5">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-800"
+              disabled={profileSaving || name.trim() === user.username}
+              className="inline-flex items-center gap-2 rounded-lg bg-green-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Save size={17} />
-              Save Profile
+              {profileSaving ? "Saving..." : "Save Profile"}
             </button>
           </div>
         </form>
@@ -228,68 +247,15 @@ function AdminSettingsForm({
             <h2 className="font-semibold text-gray-900">
               Change Password
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600">
               Update your administrator password.
             </p>
           </div>
         </div>
 
-        <form onSubmit={handlePasswordSubmit} className="space-y-5 p-5">
-          <FormField label="Current Password">
-            <PasswordInput
-              value={currentPassword}
-              onChange={setCurrentPassword}
-              visible={showCurrentPassword}
-              onToggle={() =>
-                setShowCurrentPassword((previous) => !previous)
-              }
-              placeholder="Enter current password"
-            />
-          </FormField>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="New Password">
-              <PasswordInput
-                value={newPassword}
-                onChange={setNewPassword}
-                visible={showNewPassword}
-                onToggle={() =>
-                  setShowNewPassword((previous) => !previous)
-                }
-                placeholder="Enter new password"
-              />
-            </FormField>
-
-            <FormField label="Confirm New Password">
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(event) =>
-                  setConfirmPassword(event.target.value)
-                }
-                placeholder="Confirm new password"
-                className="settings-input"
-              />
-            </FormField>
-          </div>
-
-          <p className="text-xs text-gray-500">
-            Use at least 8 characters for your new password.
-          </p>
-
-          {passwordMessage && (
-            <Message type="error" message={passwordMessage} />
-          )}
-
-          <div className="flex justify-end border-t border-gray-100 pt-5">
-            <button
-              type="submit"
-              className="rounded-lg bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-gray-800"
-            >
-              Update Password
-            </button>
-          </div>
-        </form>
+        <div className="p-5">
+          <ChangePasswordForm idPrefix="admin-pw" />
+        </div>
       </section>
 
       <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -302,7 +268,7 @@ function AdminSettingsForm({
             <h2 className="font-semibold text-gray-900">
               Two-Factor Authentication
             </h2>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-gray-600">
               Additional security for your administrator account.
             </p>
           </div>
@@ -313,24 +279,66 @@ function AdminSettingsForm({
             <p className="font-medium text-gray-900">
               Enable two-factor authentication
             </p>
-            <p className="mt-1 max-w-xl text-sm text-gray-500">
+            <p className="mt-1 max-w-xl text-sm text-gray-600">
               Add an extra verification step when signing in to your admin
               account.
             </p>
 
-            <p className="mt-3 text-xs text-orange-600">
-              Demo toggle only. Real authentication requires backend support.
-            </p>
+            {twoFactorMessage && (
+              <p className="mt-3 text-xs text-gray-600">{twoFactorMessage}</p>
+            )}
+            {twoFactorError && (
+              <p role="alert" className="mt-3 text-xs text-red-700">
+                {twoFactorError}
+              </p>
+            )}
+
+            {twoFactorStep === "code" && (
+              <form onSubmit={confirmTwoFactorChange} className="mt-4 flex flex-wrap items-center gap-3">
+                <label htmlFor="two-factor-settings-code" className="sr-only">
+                  Verification code
+                </label>
+                <input
+                  id="two-factor-settings-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="123456"
+                  className="w-36 rounded-lg border border-gray-500 px-3 py-2 text-sm tracking-[0.3em] text-gray-700 outline-none focus:border-green-700"
+                />
+                <button
+                  type="submit"
+                  disabled={twoFactorBusy}
+                  className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {twoFactorEnabled ? "Turn off" : "Turn on"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTwoFactorStep("idle");
+                    setTwoFactorCode("");
+                    setTwoFactorError("");
+                    setTwoFactorMessage("");
+                  }}
+                  className="text-sm text-gray-600 hover:text-gray-900"
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
           </div>
 
           <button
             type="button"
             role="switch"
             aria-checked={twoFactorEnabled}
-            onClick={() =>
-              setTwoFactorEnabled((previous) => !previous)
-            }
-            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+            disabled={twoFactorBusy || twoFactorStep === "code"}
+            onClick={startTwoFactorChange}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-60 ${
               twoFactorEnabled ? "bg-green-700" : "bg-gray-300"
             }`}
             aria-label="Toggle two-factor authentication"
@@ -344,10 +352,10 @@ function AdminSettingsForm({
         </div>
 
         <div className="border-t border-gray-100 bg-gray-50 px-5 py-3">
-          <p className="flex items-center gap-2 text-xs text-gray-500">
-            <CheckCircle size={15} className="text-green-600" />
+          <p className="flex items-center gap-2 text-xs text-gray-600">
+            <CheckCircle size={15} className="text-green-700" />
             {twoFactorEnabled
-              ? "Demo setting enabled."
+              ? "Two-factor authentication is on: logging in asks for an emailed code."
               : "Two-factor authentication is currently disabled."}
           </p>
         </div>
@@ -358,52 +366,19 @@ function AdminSettingsForm({
 
 function FormField({
   label,
+  htmlFor,
   children,
 }: {
   label: string;
+  htmlFor?: string;
   children: ReactNode;
 }) {
   return (
     <div>
-      <label className="mb-2 block text-sm font-medium text-gray-700">
+      <label htmlFor={htmlFor} className="mb-2 block text-sm font-medium text-gray-700">
         {label}
       </label>
       {children}
-    </div>
-  );
-}
-
-function PasswordInput({
-  value,
-  onChange,
-  visible,
-  onToggle,
-  placeholder,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  visible: boolean;
-  onToggle: () => void;
-  placeholder: string;
-}) {
-  return (
-    <div className="relative">
-      <input
-        type={visible ? "text" : "password"}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="settings-input pr-11"
-      />
-
-      <button
-        type="button"
-        onClick={onToggle}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-        aria-label={visible ? "Hide password" : "Show password"}
-      >
-        {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-      </button>
     </div>
   );
 }
