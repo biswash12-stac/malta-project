@@ -1,10 +1,30 @@
 # Backend Progress
 
-Last updated: 2026-11-16
+Last updated: 2026-11-28
 
 Nepali grocery e-commerce API. Stack: Express 5, TypeScript, MongoDB Atlas (Mongoose), Zod, Envalid, Pino.
 
 ## Where We Are
+
+**Latest (2026-12-04): Sales & Analytics, permanent product deletion, HamalBazar rename.** Uncommitted; owner requests. Contract in `API.md` → Admin analytics and Products.
+- **Sales & Analytics (V1):** `GET /admin/analytics?from&to` (admin only; Malta days, at most 731). Revenue counted on the delivery day from the `delivered` status entry; pending, cancelled and refunded orders never count; product sales and delivery fees reported apart; best sellers from order snapshots; previous period of equal length; daily and monthly series. Admin page `/admin/analytics` ("Sales & Analytics" in the admin menu): presets (this month, last month, last 3 months, this year) and a custom range, five cards, daily trend with the previous period (SVG, keyboard tooltip, table view), monthly columns, top 10, product table, and a plain-language definitions box. No chart dependency added (Recharts evaluated; plain SVG/HTML is enough). Colours validated with the dataviz script (#00753E and #C0780A, all checks pass).
+- **Purchase cost:** optional admin-only `costPrice` on products (admin form field "Purchase Cost"); new order lines snapshot it as `costSnapshot` (excluded from every customer response). Gross profit only on costed lines; missing cost reads "Unavailable", never zero. No cost invented for existing products or orders, so current data shows profit as unavailable until the owner enters costs.
+- **Permanent deletion:** `DELETE /admin/products/:id` with `{ confirmName }`: archived products only, exact name, refused (409 `PRODUCT_HAS_HISTORY`) when any order of any status or any stock record refers to it; images through the removal queue (shared files kept). Admin UI: Archived view has Unarchive and Delete permanently (typed-name dialog showing the server's reason); "Out of stock" badge. Carts and wishlists are browser-only: a deleted product in a cart is refused at checkout (`ITEMS_UNAVAILABLE`).
+- **Rename:** the brand is now **HamalBazar** everywhere (`SITE_NAME` in `frontend/lib/site.ts`; auth pages, intro, order confirmation and admin panel now read it). "Malta" as the country is unchanged.
+- **Evidence:** backend `npm test` 407/407 (new `tests/analytics.test.ts` 12 and `tests/product-lifecycle.test.ts` 8, both red first), Jest 32/32, tsc, Prettier, build. Mutations: cost visible to customers, missing cost as zero, UTC days, and each of the three deletion guards: all caught; "non-delivered orders as revenue" is not caught because revenue requires a delivered history entry (the status filter is an index filter, not the guard). Frontend 167/167 (cost field and range presets red first), tsc, lint 0 errors, production build. Browser 19/19 against a throwaway backend (rename, analytics desktop and 390 px, presets, custom-range validation, lifecycle refusal and deletion, axe on each dialog: no violations). autocannon: the general rate limit stops the analytics endpoint at 300 requests a minute. Lighthouse /products 91/100/96/92.
+- **Open:** the home page returns `NO_LCP` in Lighthouse (reproducible; likely the full-screen intro animation; not investigated further). The pre-deployment audit of the same day is reported in the conversation, not here.
+
+**Latest (2026-12-01): archive (soft delete) for orders and products.** Uncommitted; owner request. Contract in `API.md` → Products and Admin orders.
+- **DONE, VERIFIED (backend):** `deletedAt` and `deletedBy` on products and orders; `skuSnapshot` on new order lines (also kept by a customer's own edit). `POST /admin/{products|orders}/:id/archive` and `/restore` (admin only: `requireAuth` + `requireRole("admin")`); `archived=true` lists them; the normal admin lists and `ordersToday` leave them out.
+  - **Products:** archiving also sets `isActive: false` (out of the shop and checkout). Refused (409 `PRODUCT_IN_OPEN_ORDERS`) while an open order contains it, in one transaction that writes the product first, so a parallel checkout conflicts and retries. Editing an archived product is a 409 `PRODUCT_ARCHIVED`; restoring keeps it hidden. `DELETE /products/:id` (hide) is unchanged.
+  - **Orders:** only `cancelled` and not `paid` (409 `ORDER_NOT_ARCHIVABLE`), one conditional update. Admin-side only: the customer still sees the order.
+  - No new index and no migration: older documents have no `deletedAt`, which `deletedAt: null` matches.
+- **DONE, VERIFIED (admin panel, owner-authorized):** Products: the old trash button (it only hid the product) is now **Archive**, with a confirmation dialog that shows the server's refusal; an Archived view with Restore. Orders: Archive and Restore in the order details, with the reason shown when an order can't be archived; an Archived view; order lines show their SKU. Shared `components/admin/ArchiveDialog.tsx` (focus starts on Cancel; Escape closes only it); `orderArchiveBlock` in `lib/order-display.ts` mirrors the backend rule. `components/admin/products/DeleteProductDialog.tsx` removed (unused).
+- **Evidence:** `tests/archive.test.ts` 11, red first (10 failing on the missing routes and rules; the race test passed trivially before the feature existed). Mutations, each restored byte for byte: open-order guard off → test 3 fails; cancelled-only rule off → test 7 fails; archive without the transaction → test 3 fails (a refused archive left the product archived).
+  - **Limit:** the race test (8 rounds) did not catch the no-transaction mutation, because the archive always won the race in practice. The deterministic test 3 is what proves the rollback.
+  - Backend `npm test` 387/387 (one file at a time, for memory), Jest 32/32, tsc, Prettier, build, audit 0 vulnerabilities. Frontend: tests 162/162 (the new rule test red first), tsc, lint 0 errors, production build.
+  - Browser: 18/18 checks of both admin pages against a throwaway backend (in-memory replica set on port 4100, `backend/.env` never read, launcher deleted afterwards), including axe with each dialog open (no violations). `malta_dev` untouched.
+- **Not done:** a real-backend frontend integration test for the four new service calls; `FRONTEND_PROGRESS.md` is not updated for this round.
 
 **Latest (2026-11-29): R-09 checkout price-change confirmation.** Backend and its tests committed on `feature/malta-delivery-baseline`; the frontend part (`lib/checkout.ts`, the checkout page) stays uncommitted with the rest of the frontend API integration, which awaits the frontend developer's review. Contract in `API.md` (Orders, error codes).
 - **DONE, VERIFIED:** each checkout line carries `price`, the unit price the customer was shown (required, positive whole cents). `createOrder` compares it with the current price (`offerPrice ?? price`) using the products it already loads (no extra queries), after `ITEMS_UNAVAILABLE` and before the minimum. Any difference is a 409 `PRICES_CHANGED` (`items[{ productId, shownPrice, currentPrice }]`, `subtotal`, `deliveryFee`, `total` at today's prices); nothing is ordered or reserved and the `Idempotency-Key` stays free. The shown price is never charged. The frontend checkout puts today's prices in the cart, lists each change and the new total, and placing the order again confirms them; a further change is refused again. If the new prices fall under €20, the message asks for more items instead.
@@ -13,6 +33,127 @@ Nepali grocery e-commerce API. Stack: Express 5, TypeScript, MongoDB Atlas (Mong
 - **OWNER DECISION REQUIRED / deploy:** `price` is now required, so a browser still running the previous frontend bundle gets a 400 at checkout until it reloads: deploy frontend and backend together. Not browser-verified yet (unit and real-backend tests only).
 
 **Latest (2026-11-29): order emails (V1).** Committed and pushed (`c0383f2`..`e2f2c8e`). Placing an order writes two `Notification` jobs (`order-owner`, `order-customer`) in the order's transaction (unique per order and kind), so they exist exactly when the order does. A worker started by `server.ts` (woken after each checkout, never awaited, plus a sweep every minute) claims each job atomically, sends it, and marks it `sent` only when the SMTP server accepted the recipient (`mailer.send` now returns `{ delivered, simulated }`). Failures stay `pending` with backoff (1, 5, 15, 60, 360 minutes; 8 attempts, then `failed` and an error log); no SMTP in development gives `logged`; no owner address gives `skipped`. Delivery is at least once (a crash between acceptance and the status update can repeat one email). The claim uses `findOneAndUpdate(..., { returnDocument: "after" })`: a deprecation cleanup (Mongoose 9 deprecates `new: true`), not part of the notification fixes. A cancelled order's waiting emails are skipped (`ORDER_CANCELLED`); the status is checked just before sending, so a cancellation in the moment between that check and the mail server's acceptance can still let one "received" email through. **New setting `ORDER_NOTIFY_EMAIL`:** required in production (startup fails without it), optional in development. **Deploy:** startup still builds the `notifications` indexes itself; once the production index check (`npm run db:indexes`, uncommitted index-safety work) is committed, run `npm run db:indexes -- --apply --database=<name>` before the first production start. Tests: `order-notifications` 13, `order-notifications-async` 1 (real mailer and schedule, slow local SMTP: checkout answered before delivery), `mailer-acceptance` 1, `order-notify-config` 2; mutation checks on the claim and on acceptance. at `e2f2c8e`: `npm test` 280/280, Jest 32/32, tsc, Prettier (368/368 on the full working tree); integration store 12, admin 12, v1 4 on isolated backends. `backend/.env.example` lists `ORDER_NOTIFY_EMAIL` (empty). No real email was sent.
+
+**Latest (2026-11-29): V1 completion round 1.** Uncommitted, separate from the committed baseline (`f5526de`). Contract in `API.md`.
+- **Inventory audit trail:** every admin stock change writes a `StockAdjustment` (`before`, `after`, `change`, optional `reason`, admin, time) in the same transaction as the guarded stock write; a refused or failed edit records nothing. `PATCH /products/:id` takes an optional `stockReason` (1–200, only with `stock`). New `GET /admin/products/:id/stock-history`. Order-driven stock changes stay on the orders. **Deploy note:** the new collection's index `{ product, createdAt, _id }` must be created with `npm run db:indexes -- --apply --database=<name>` before a production start (startup is check-only).
+- **Password change:** `POST /auth/change-password` (`{ currentPassword, newPassword }`, rate-limited like login). The new password follows the register policy; a wrong current password is a 400 on its field (never a 401); one guarded update bumps `tokenVersion`, so every other session ends and this device gets new cookies; parallel changes: exactly one wins.
+- **Admin customers (read-only):** `GET /admin/users` (newest first, `q` on name or email matched as plain text, `role`) and `GET /admin/users/:id` (order count and latest 5). Only safe fields. No edit, disable or delete (owner decision).
+- **Tests:** `stock-history` 7, `password-change` 7, `admin-users` 6, each red first; mutation checks (history outside the transaction; no `tokenVersion` bump; unguarded update; unescaped search) all fail as they should. Full run: `npm test` 351/351, Jest 32/32 (CI-style, no `.env`), tsc, Prettier.
+- **Not run:** builds, integration tests and browser checks (next round). The running dev backend (`dev:local`, `malta_dev`) reloaded and now serves the new routes (checked: 401 without a session); its `model.init()` created the empty `stockadjustments` collection and index in `malta_dev`. No existing data was changed.
+
+**Latest (2026-11-28): Admin Commerce Management, Phase A (product management).** Uncommitted. Contract in `API.md` → Products.
+- **SKU (optional):** stored trimmed and upper-case; a partial unique index `sku_unique` (only products that have a SKU), created by Mongoose's `autoIndex` on startup. `malta_dev` was checked first: 360 products, none with a SKU, so no conflicts and no migration. Admin-only; never in public responses. Admin search also matches an exact SKU.
+- **Stale-stock protection:** `PATCH /products/:id` with `stock` must send `expectedStock`. One conditional write (`{ _id, stock: expectedStock }`) in a transaction with the rest of the edit; otherwise 409 `STOCK_CHANGED` with `details.currentStock`, and nothing is saved. Order stock logic is unchanged.
+- **Admin list:** `stockStatus=low|out` (low = 1–5) and `sort=` (newest, oldest, name, price, stock), also on search results.
+- **Admin UI:** SKU field; an error under each field (and the API's field errors mapped there); focus on the first problem; one request per save even on a double click; a stock conflict shows the current stock and keeps what was typed.
+- **Tests:** `tests/admin-products.test.ts` (17, replica set), including a staggered race with real orders, both arrival orders seen; a mutation check (guard removed) fails it. Two older tests in `products.test.ts` were updated for the new `expectedStock` rule. Backend 302 node tests + Jest 32; frontend 119 (`tests/admin-product-form.test.ts`, 7 new). Browser: 12 admin UI checks with admin responses answered in the browser (no admin login was available); the backend side is covered by the HTTP tests.
+- **Verification gates (same day):** `explain("executionStats")` of every admin list query, read-only on `malta_dev` (MongoDB 8.0.4) and in `tests/product-query-plans.test.ts` (2,000 products, 8.2.6). Found and fixed test-first: the exact-SKU search scanned every product, because a partial index is only used when the query includes its `$type: "string"` condition. Sorts by price, stock or name and the stock-status filters have no index (a bounded top-20 in-memory sort, or a full read of about 360 products); accepted at this size, to revisit past about 5,000 products. Declared vs. existing indexes in `malta_dev`: no missing, extra or redundant ones.
+- **Production index safety:** `autoIndex` and `autoCreate` are off in production; startup checks the indexes (read-only) and refuses to run if one is missing or has different options. Indexes are created deliberately with `src/scripts/db-indexes.ts` (report by default; `--apply --database=<name>` to create; never drops). `tests/db-indexes.test.ts` (8), including a real production-mode startup in a child process and a mutation check. Process in `architecture.md` §8.
+- **Open:** real-browser E2E of the admin flow by the owner (Option B), then Phase D (stock-adjustment endpoint and audit trail), C (bulk import), F, B, E as planned. Next.js dev reports an "instant navigation" insight on every admin route; it predates Phase A.
+
+**Earlier (2026-11-27/28): password reset through Mailpit and Gmail, localhost-only API.** Uncommitted.
+- **Local binding (security fix, test-first):** the API listened on every interface (`::`), and Windows has "Node.js JavaScript Runtime" allow rules for the Public profile, so it was reachable from the Wi-Fi.
+  - New `HOST` setting (`env.ts`): `127.0.0.1` in development and tests, `0.0.0.0` in production. `server.ts` passes it to `listen()` and logs the real address. `HOST=127.0.0.1` is also in `.env.development.local`.
+  - Tests: `tests/listen-host.test.ts` (5) and one in `tests/startup-and-email.test.ts`, which checks every network address of the machine refuses. Two mutations caught.
+  - Verified live: `127.0.0.1` and `localhost` work; the Wi-Fi IPv4 and global IPv6 addresses refuse.
+  - The firewall rules are unchanged (owner's decision, needs admin).
+- **Mailpit (local inbox):** `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1025` in `.env.development.local`. Mailpit 1.34 runs with `--smtp 127.0.0.1:1025 --listen 127.0.0.1:8025`.
+  - Delivery verified.
+  - A full browser reset passed 22 of 22 checks in headless Chrome, with the link taken from Mailpit:
+    - new password works, old one refused
+    - reused, random and malformed tokens refused
+    - only a hash stored, with a 30-minute expiry.
+  - Details in `FRONTEND_PROGRESS.md` → Password Reset with Mailpit and Gmail.
+- **Gmail (real delivery):** `backend/.env.gmail.local` (ignored by Git) holds only `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`.
+  - It is loaded after the local file, so it overrides only SMTP. The precedence was tested with dummy files.
+  - The command is in `documentV1/architecture.md` §10. No code change was needed: port 465 means TLS from the first byte.
+  - Gmail accepted the TLS login (`verify()`, nothing sent).
+  - A reset request from the real form reached Gmail (port 465 to Google), and Mailpit received nothing.
+- **What is verified, and how:**
+  - **Reported by the owner:** a reset email arrived in Gmail, the link changed the password, the old password failed and the new one worked.
+  - **Not completed:** Claude's synthetic Gmail test (a `+malta-reset` address). Its token was never used and expired at 22:39 on 2026-11-27.
+  - **Not recorded anywhere:** the backend log of 2026-11-27 has no `POST /auth/reset-password` and no successful login after the Gmail email. The account the owner reset is not identified.
+- **Logs:** the backend never logs tokens or reset links. The Next.js dev server logged `/reset-password?token=…` until `frontend/next.config.ts` got `logging.incomingRequests.ignore`, approved 2026-11-27.
+- **Checks:** 277 of 277 node tests, Jest 32 of 32, tsc and Prettier after the `HOST` change. Password-reset tests: backend 9 of 9, frontend 3 of 3. Frontend unit tests 96 of 96.
+
+**Earlier (2026-11-22, order changes): customers can edit or cancel their own pending orders for 60 minutes.** Uncommitted.
+- **Endpoints:** `PATCH /orders/:id` (quantities, removals, and the order's phone, address and locality) and `POST /orders/:id/cancel`. `GET /orders/:id` now also returns `editableUntil`. Contract in `API.md` → Orders.
+- **How it works:**
+  - Ownership, `pending` and the 60-minute window are checked on the server; otherwise 409 `ORDER_NOT_EDITABLE` with the reason.
+  - Lines keep their checkout price; totals, delivery fee and the €20 minimum are recomputed on the server.
+  - One transaction covers the order and every stock change (a conditional decrement for more, an exact return for fewer, removed or cancelled). Parallel changes conflict and are re-checked.
+  - Every change is logged in `statusHistory` for the admin.
+- **Tests:** 16 tests (`tests/order-edit.test.ts`) cover:
+  - ownership, expiry and status
+  - stock both ways, removal, and cancel once
+  - invalid input, rollback and the minimum
+  - concurrency: parallel cancels, cancel against admin confirm, parallel edits, and edit against cancel.
+
+  5 mutations were caught: the owner filter, the window, the `pending` check, the stock condition, and the still-sold condition.
+- **Price precision:** checked. All 360 products and all orders store integer cents. `34.659999…` is the raw float inside the spreadsheet cell; the importer stores 3466.
+- **Decision to confirm:** an edited line keeps its checkout price rather than being re-priced at the current shop price.
+
+**Earlier (2026-11-22, final): site on `malta_dev`, catalogue, client import, profile editing.**
+- **Site switched:** frontend :3000 (`frontend/.env.local`, ignored by Git) → backend `npm run dev:local` :4000 → `malta_dev`. 14 of 14 checks; live connections only to 127.0.0.1:27018.
+- **Generated catalogue:** 200 products, the original 100 untouched, test-first.
+- **Client catalogue from `seed data/ASHOK.ods`** (`npm run import:local-client`; rules in `documentV1/architecture.md` §10):
+  - 161 eligible; **160 imported**: 119 visible, and 41 alcohol imported hidden.
+  - 1 conflict with a generated slug (SUNFLOWER OIL 1 L), reported, not forced.
+  - 21 rows skipped for having no price; 4 tobacco rows excluded.
+  - 2 categories added (Tea, Eggs).
+  - Re-run inserted 0. The existing 200 products and all orders were unchanged.
+  - Verified: 6 tests, 4 mutations caught, and 22 database, API and browser checks.
+- **Profile editing:** `PATCH /auth/me { username }` (strict; the user comes from the session). 5 tests, plus a mutation (non-strict schema) caught. The frontend account and admin settings pages save the name only. 20 browser checks.
+- **Checks:** 255 of 255 node tests, Jest 32 of 32, tsc, Prettier, the build and `npm audit` (0); frontend 89 of 89, tsc and lint.
+
+**Earlier (2026-11-22, last): persistent local development database `malta_dev`.** The workflow is in `documentV1/architecture.md` §10. Uncommitted.
+- **What changed:**
+  - Malta's own `mongod` on 127.0.0.1:27018: a one-node replica set with data on disk, because checkout needs transactions. The shared Windows service on 27017 is a standalone server and stays untouched (owner's decision).
+  - New scripts: `db:local`, `dev:local`, `seed:local`, `seed:local-admin` and `backup:local`, using `backend/.env.development.local` (ignored by Git), which never loads `backend/.env`.
+  - **New guard `LOCAL_DB_ONLY`** (`src/config/local-db.ts`, wired in `env.ts`, written test-first): with it set, startup refuses any `MONGODB_URI` that isn't on this machine. Covered by 5 tests, and two mutations were caught: the guard disabled, and a prefix-match host check.
+- **Data:**
+  - The temporary database was backed up first (`%USERPROFILE%\malta-dev-backups\2026-11-22-tempdb-…`).
+  - The owner chose to migrate their own account, its order, the order counter and the catalogue with original IDs. 11 synthetic accounts, their sessions and 2 test categories were left out.
+  - Seed run twice: 0 created, 0 duplicates.
+  - Local admin created once with `seed:admin`.
+- **Verified:** 25 of 25 persistence checks against `malta_dev`, on a separate test backend (port 4200) restarted once:
+  - registration, login, admin access and customer 403
+  - checkout (a transaction), with order numbers continuing from the migrated one
+  - password reset end to end
+  - account, order and admin survive the restart
+  - catalogue unchanged
+  - every connection loopback, the database at 127.0.0.1:27018.
+
+  Also: 242 of 242 node tests, Jest 32 of 32, tsc, Prettier, the build and `npm audit` (0).
+- **Not changed:** the running stack (frontend :3000, backend :4100 on the temporary database). Switching it to `malta_dev` means restarting the backend with `npm run dev:local`.
+
+**Earlier (2026-11-22, later): password reset and admin access verified, frontend fixes.** No backend change.
+- **Password reset:** the backend works as designed (API checks, and 9 of 9 in `tests/password-reset.test.ts`). The real defect was on the frontend: an expired or used link left a dead-end form. That's fixed test-first.
+- **Admin access:** browser-verified.
+- **UX fixes:** login labels, hero arrows, reduced motion, rendered contrast at 0 failures, admin tables on phones.
+- Details in `FRONTEND_PROGRESS.md` → Password Reset, Admin Access and UX Polish.
+
+**Earlier (2026-11-22): admin access checked, no code change.** Run against a temporary in-memory database on a local stack (`backend/.env` not loaded, Atlas never contacted).
+- **How admins log in:** there is no separate admin login. Admins use `/login`, and `postLoginPath` sends them to `/admin`. The only way to get the admin role is `npm run seed:admin`. It hashes with bcrypt, and re-running it resets the password and ends every session. Registration always makes a `customer`, even when sent `role: "admin"`.
+- **What protects admin pages:** `requireAuth` plus `requireRole("admin")` on every admin route and on product and category writes. The admin layout only hides pages.
+- **Verified:** 32 of 32 API checks:
+  - Admin: login and cookie flags; stats, orders, products and categories read; a category written and deleted.
+  - Customer: 403 on every admin route.
+  - 401 for no cookie, a garbage, expired, wrong-secret or 2FA-pending token.
+  - Foreign-Origin write refused.
+  - Logout revokes the access and refresh tokens.
+  - Same 401 for a wrong password and an unknown email.
+  - `seed:admin` rotation: the new password works, the old one is refused.
+
+  Also: six admin pages return 200, and 7 of 7 frontend navigation tests pass.
+- **Not verified:** the in-browser redirects (free RAM was about 765 MB). Whether Atlas has an admin account was not checked.
+- **The local admin is throwaway:** it disappears with the temporary database. Recreate it with `seed:admin`, and only against a database you've confirmed is the right one. Its password is kept outside the repository.
+
+**Earlier (2026-11-21, uncommitted, approved by the user):** two additive changes to `GET /products`, built test-first. See Catalog below and `API.md` → Products.
+- `onSale=true` lists only products with a live offer.
+- Search (`q`, public and admin) also matches the start of any word in either name, case-insensitive ("re" finds "Red Bull").
+
+Verified: 237 of 237 node tests (2 new tests, 3 new index cases), 32 of 32 Jest, tsc, Prettier, the build, and `npm audit` with 0 advisories. A mutation check (regex escaping removed) made the injection test fail; the source was restored byte for byte. No other backend change; no schema, index or security change.
 
 Phase 2 (backend foundation and auth) is finished and merged in [PR #5](https://github.com/biswash12-stac/malta-project/pull/5).
 
@@ -26,13 +167,13 @@ Real password reset and 2FA emails were tested on 2026-11-07 with a test account
 
 Phase 6 (admin dashboard) started on 2026-11-13. The backend part, `GET /admin/stats` (FR-18), is merged in [PR #10](https://github.com/biswash12-stac/malta-project/pull/10), with automated tests only. All 147 tests passed on 2026-11-13.
 
-PRs #11 (Jest and Supertest), #12 (checkout idempotency, readiness probe, API version header) and #13 (upload hardening and CI) are merged; the last merge is `76455f4`.
+PRs #11 (Jest and Supertest), #12 (checkout idempotency, readiness probe, API version header), #13 (upload hardening and CI) and #14 (upload lifecycle, security fixes, dev seed and A-01) are merged; the last merge is `4f4f260`.
 
-The upload-ticket lifecycle, the development seed, the security fixes S-01, S-03, S-04, S-05, S-07 and S-09, and the code-review fixes R-1, R-2, R-3, R-4, R-5, R-6, R-9, R-10, R-11 and R-14 are committed on `feature/lifecycle-and-seed` as `34e2afb` (2026-11-15), which is pushed and in PR #14 (not merged; see below). S-02, S-06 and S-08 are still open. R-7 was fixed, then superseded by R-11. R-8, R-12 and R-13 were decisions with no code change (`documentV1/SECURITY_AUDIT.md` §9a).
+The upload-ticket lifecycle, the development seed, the security fixes S-01, S-03, S-04, S-05, S-07 and S-09, and the code-review fixes R-1, R-2, R-3, R-4, R-5, R-6, R-9, R-10, R-11 and R-14 are committed as `34e2afb` (2026-11-15) and merged into `main` in PR #14 (see below). S-02, S-06 and S-08 are still open. R-7 was fixed, then superseded by R-11. R-8, R-12 and R-13 were decisions with no code change (`documentV1/SECURITY_AUDIT.md` §9a).
 
-A production-readiness audit on 2026-11-15 found no Critical or High backend issues; its findings and their status are in `documentV1/SECURITY_AUDIT.md` §11. A-01 (2FA guess limit) is implemented, tested and committed as `e18e27a` (2026-11-16), on top of `34e2afb`, and is in PR #14 (not merged). Its final-review follow-ups were finished on 2026-11-16. Only the shared test-client timeout remains, as a separate task (see Still To Do → A-01 follow-up).
+A production-readiness audit on 2026-11-15 found no Critical or High backend issues; its findings and their status are in `documentV1/SECURITY_AUDIT.md` §11. A-01 (2FA guess limit) is implemented, tested and committed as `e18e27a` (2026-11-16), on top of `34e2afb`, and merged into `main` in PR #14. Its final-review follow-ups were finished on 2026-11-16. Only the shared test-client timeout remains, as a separate task (see Still To Do → A-01 follow-up).
 
-[PR #14](https://github.com/biswash12-stac/malta-project/pull/14) (`feature/lifecycle-and-seed` into `main`) was opened on 2026-11-16 and is **open, not merged**; nothing is deployed. It holds `34e2afb`, `e18e27a`, `97be2be` (docs) and `deba14c` (Jest fixture fix). The first CI run (`43913147795`, on `97be2be`) failed: `tests/jest/production-cookies.test.ts` switches to `NODE_ENV=production` but didn't set `SMTP_PORT`, which production requires. Locally `backend/.env` supplied it; CI has no `.env`, so envalid exited and the suite couldn't run. `deba14c` adds `SMTP_PORT: "587"` to that test. CI run `43916518938` on `deba14c` passed: backend type check, node:test 235/235, Jest 6/6 suites and 32/32 tests; frontend lint and build. PR checks pass. Merging is a separate decision. The security findings and launch tasks listed under Still To Do are still open.
+[PR #14](https://github.com/biswash12-stac/malta-project/pull/14) (`feature/lifecycle-and-seed` into `main`) was opened on 2026-11-16 and **merged** the same day as merge commit `4f4f260` (a regular merge, so the commit hashes here stay valid). Nothing is deployed: CI has no deploy step, and whether the hosting services deploy from `main` automatically hasn't been checked. It brought `34e2afb`, `e18e27a`, `97be2be` (docs), `deba14c` (Jest fixture fix) and `ba2502d` (docs). The first CI run (`43913147795`, on `97be2be`) failed: `tests/jest/production-cookies.test.ts` switches to `NODE_ENV=production` but didn't set `SMTP_PORT`, which production requires. Locally `backend/.env` supplied it; CI has no `.env`, so envalid exited and the suite couldn't run. `deba14c` adds `SMTP_PORT: "587"` to that test. CI run `43916518938` on `deba14c` passed: backend type check, node:test 235/235, Jest 6/6 suites and 32/32 tests; frontend lint and build. Run `43931920458` on `ba2502d`, the PR's last commit, passed too. After the merge, CI run `43933301126` on `main` at `4f4f260` passed (backend and frontend jobs). The security findings and launch tasks listed under Still To Do are still open.
 
 A whole-repo audit found 20 issues. Findings 2, 3, 4, 8 and 9 are done, and the other 15 are still open (see Still To Do).
 
@@ -81,9 +222,11 @@ The security audit's code fixes are done. Finding 9 (production secrets) is a la
 - Shared schemas: pagination (`page` up to 10,000, `limit` up to 50, default 20) and MongoDB ids
 - Bad values such as `?page=abc` and unknown params such as `?price[$ne]=0` return a 400
 - Category API: public list, admin create, rename, soft delete, reactivate, and an admin list that includes hidden categories
-- Product API: public list with search, category and featured filters, public detail by slug, admin create, edit, soft delete, reactivate, and admin list and detail
+- Product API: public list with search, category, featured and on-sale filters, public detail by slug, admin create, edit, soft delete, reactivate, and admin list and detail
 - Hiding a category hides its products from the public list, detail, search and filters
 - Offers store the lowest price of the previous 30 days as `priorLowestPrice`, and must be below it
+- `GET /products?onSale=true` (2026-11-21): products with `offerPrice` set and below `price` (`$expr` guard, as the model checks this only in `save()`). Newest first; combines with `q`, `category` and `featured`. Served by the existing `{ isActive, createdAt, _id }` index (the index test covers it), so no new index
+- Search, public and admin (2026-11-21): the text index (whole words, word forms) **plus** the start of any word in either name, case-insensitive. Each typed word must start a word; regex characters are escaped. Ranking: whole-word name matches, then name prefixes, then description-only matches; ties newest first. Up to 1,000 text hits and 1,000 prefix hits are ranked in memory, then paged
 - Signed Cloudinary uploads: the backend signs, the browser uploads directly, and the API secret never leaves the server
 - Image size and format are enforced on product save: each image no product uses yet is looked up in Cloudinary (Admin API, Basic auth). It must be 5 MB or less (`UPLOAD_MAX_BYTES`) and stored as JPG, PNG or WebP. Otherwise the save returns a 400 with `details.images`. Since R-11 (2026-11-14), a rejected file isn't deleted during the request: it's queued for the cleanup job, which deletes it later under its claim and in-use rules. An image that isn't found is only reported. If Cloudinary can't be reached or sends a record without a numeric `bytes` and a text `format`, it returns a 503 `IMAGE_CHECK_UNAVAILABLE` and queues nothing. Editing a product that doesn't exist returns 404 before any image is checked. The signature response also gives the browser `maxFileBytes` and `allowedMimeTypes`. 12 upload tests were added for this on 2026-11-13, so `uploads` went from 10 to 22, all passing locally
 - Upload tickets (2026-11-13): `POST /admin/uploads/signature` now signs one file at a server-chosen `public_id` (`products/<uuid>`) and records an `UploadTicket`. Saving a product with that image removed the ticket until R-11 (2026-11-14); now a save only claims it, and the cleanup job settles it
@@ -126,7 +269,7 @@ The security audit's code fixes are done. Finding 9 (production secrets) is a la
   `npm test` still runs the node:test suite only
 - Jest tests get blank SMTP, Cloudinary and Google values, and a database address that can't connect, before the app loads. Database tests use `startTestDb()` from `tests/jest/helpers/test-db.ts`
 - Prettier formatting
-- Backend README (`backend/README.md`): committed on `feature/lifecycle-and-seed` in `34e2afb` (PR #14), not yet merged into `main`
+- Backend README (`backend/README.md`): committed in `34e2afb` and on `main` since PR #14 (`4f4f260`)
 
 ## API So Far
 
@@ -233,7 +376,7 @@ Error: `{ success: false, error: { code, message, details } }`
 - Security: the seed accepted short admin passwords. It now requires 12 or more characters.
 - Security: only login and register were rate limited. The whole API now has a general limit.
 - Security: passwords could be guessed from many IP addresses. Each account now has its own limit on failed logins.
-- Security (A-01, 2026-11-15, production-readiness audit): logging in again a minute later sent a new 2FA code with its wrong-guess count reset, so someone with the password got about 4 guesses a minute instead of 5 per 15-minute lock. Guesses are now limited per account: at most 5 in a fixed 15-minute window (new `twoFactorWindowStart` field) that opens at the first counted guess. Each guess is counted in one atomic write; the lock after a 5th wrong guess and the reset after a correct one are separate writes. A new code doesn't touch the count or the window; only the window ending or a correct code starts it again. No code is sent while the window's 5 guesses are used up, so a lock that was never written (a crash between counting and locking) acts as a lock and ends with the window instead of sending codes that can't be used. The lock written by a fifth wrong guess now applies only while that guess's code is still stored, so it can't cancel a code sent after the window ended, or lock an owner whose correct guess logged in at the same moment. 18 regression tests: the lock and resend, the fixed window (moved on with a faked clock, only `Date`), its exact 15-minute boundary, a window ending before the lock, recovery after the window and after the lock, the reset after a correct code, the 2FA-on and 2FA-off flows, the stored count, an interrupted lock, an account from before the window field, guesses at an expired code, parallel wrong guesses either side of a new code, and four races between a guess and a login or another guess. Existing accounts need no migration: a missing window counts as ended. Verified on 2026-11-15 (235 node:test and 32 Jest tests, repeated 2FA runs, mutation checks; the final review found no application defect). Review follow-ups on 2026-11-16 made three tests stricter: the owner race checks the cleared count and window, the parallel bursts check the count, and the expired code checks the exact error. Each new check was shown to fail against a broken guard, and the source was then restored byte for byte. Re-verified on 2026-11-16: 235 node:test and 32 Jest tests, the 2FA file 3 times in a row, tsc, Prettier, build, and `npm audit --omit=dev` (0). Committed as `e18e27a`, in PR #14 (not merged); CI passed on the PR on 2026-11-16
+- Security (A-01, 2026-11-15, production-readiness audit): logging in again a minute later sent a new 2FA code with its wrong-guess count reset, so someone with the password got about 4 guesses a minute instead of 5 per 15-minute lock. Guesses are now limited per account: at most 5 in a fixed 15-minute window (new `twoFactorWindowStart` field) that opens at the first counted guess. Each guess is counted in one atomic write; the lock after a 5th wrong guess and the reset after a correct one are separate writes. A new code doesn't touch the count or the window; only the window ending or a correct code starts it again. No code is sent while the window's 5 guesses are used up, so a lock that was never written (a crash between counting and locking) acts as a lock and ends with the window instead of sending codes that can't be used. The lock written by a fifth wrong guess now applies only while that guess's code is still stored, so it can't cancel a code sent after the window ended, or lock an owner whose correct guess logged in at the same moment. 18 regression tests: the lock and resend, the fixed window (moved on with a faked clock, only `Date`), its exact 15-minute boundary, a window ending before the lock, recovery after the window and after the lock, the reset after a correct code, the 2FA-on and 2FA-off flows, the stored count, an interrupted lock, an account from before the window field, guesses at an expired code, parallel wrong guesses either side of a new code, and four races between a guess and a login or another guess. Existing accounts need no migration: a missing window counts as ended. Verified on 2026-11-15 (235 node:test and 32 Jest tests, repeated 2FA runs, mutation checks; the final review found no application defect). Review follow-ups on 2026-11-16 made three tests stricter: the owner race checks the cleared count and window, the parallel bursts check the count, and the expired code checks the exact error. Each new check was shown to fail against a broken guard, and the source was then restored byte for byte. Re-verified on 2026-11-16: 235 node:test and 32 Jest tests, the 2FA file 3 times in a row, tsc, Prettier, build, and `npm audit --omit=dev` (0). Committed as `e18e27a` and merged into `main` in PR #14 (`4f4f260`) on 2026-11-16; CI passed on the PR and on `main`
 - Security: `12345678` and `password` were accepted. Common passwords are now rejected.
 - Security: a server missing `NODE_ENV` ran with production protections off. It now refuses to start.
 - Security: the API read HTML form posts, which any site can send. It now reads JSON only.
@@ -306,6 +449,35 @@ Error: `{ success: false, error: { code, message, details } }`
 
 ## Still To Do
 
+### Customer order editing and cancellation
+- [x] Within **60 minutes** of placing the order, and only while it is **`pending`**, a customer may change quantities, remove items, cancel, and correct the order's phone, address and locality. Done 2026-11-22, with backend enforcement, transactions and 16 tests.
+- [ ] Owner to confirm: an edited line keeps its checkout price (current behaviour). The alternative is re-pricing at today's price.
+
+### Client catalogue follow-ups (2026-11-22)
+- [ ] Client to confirm: prices for the 21 rows without one (3 dry goods, and 18 fresh items at the daily market rate).
+- [ ] Client to confirm: pack sizes for 8 products imported as `1 item`.
+- [ ] Client to confirm: whether GOLD STAR is rice (filed under Dried Pantry Goods).
+- [ ] Client to confirm: Nepali names (currently the original English text).
+- [ ] Client to confirm: real stock (currently a placeholder of 20).
+- [ ] Decide how to resolve the slug conflict: the client's SUNFLOWER OIL 1 L can't be added while the generated "Sunflower Oil 1 L" exists. Options: hide or rename the generated one (owner approval needed).
+- [ ] Legal: alcohol (41 client products hidden, plus 10 generated ones still visible) needs the age-verification decision; tobacco (4 rows) is excluded pending review.
+- [ ] Toward 1,000 products: 360 now (200 generated + 160 client), so 640 more. Not generated yet, as instructed.
+
+### Local development database (2026-11-22)
+- [x] Running stack switched to `malta_dev` (backend `dev:local` on :4000, `frontend/.env.local`). Done 2026-11-22.
+- [ ] `malta_dev` holds 3 synthetic test accounts (`persist-…@example.test`) and their 3 test orders (NG-20261122-0002 to 0004), which hold a little stock. They can be cancelled from the admin page; nothing was deleted.
+- [ ] Malta's `mongod` doesn't start with Windows. Optional: a scheduled task or a service. A service needs an Administrator.
+- [ ] A-07 is covered for the `*:local` scripts by `LOCAL_DB_ONLY`. The plain `seed:dev` still checks only `NODE_ENV`, so the A-07 plan stays open for it.
+
+### Admin access and password reset (2026-11-22)
+Details in `FRONTEND_PROGRESS.md` → Password Reset, Admin Access and UX Polish.
+- [x] Admin login and redirects browser-checked: visitor to `/login?next=…`, admin to `/admin`, customer to `/` and 403 from the API, reload keeps the session. Done 2026-11-22.
+- [ ] Not browser-checked yet: an expired admin session returning to its page. The API side is covered (expired token gives 401) and `loginPath` has unit tests.
+- [x] Password reset traced and tested end to end with synthetic accounts. Backend: no defect (API checks, and 9 of 9 in `tests/password-reset.test.ts`). The frontend dead end for expired or used links is fixed. Done 2026-11-22.
+- [x] Real email delivery: Gmail through `backend/.env.gmail.local`, and Mailpit locally. Done 2026-11-27 (see Where We Are). The owner-reported reset isn't in the backend log, and Claude's synthetic Gmail test wasn't completed.
+- [ ] Cleanup (owner's decision): the Gmail App Password is in `backend/.env`, `backend/.env.gmail.local` and the recovery copy. Revoke any unused App Password. The scratchpad holds test-account passwords, an env-file backup and three spent tokens.
+- [ ] Production email: a sender on the shop's own domain or a transactional service. Consumer Gmail allows about 500 recipients a day. `CLIENT_URL` must be the production domain, so reset links don't point at localhost.
+
 ### A-01 follow-up (final review, 2026-11-15)
 None of these are application defects. All are done and committed in `e18e27a`, except the separate test-harness task.
 - [x] The owner-race test now also checks that the correct code cleared the count and the window, and that the next login gets a working code: done 2026-11-16
@@ -329,6 +501,17 @@ Findings, plans and status are in `documentV1/SECURITY_AUDIT.md` §11. Nothing b
 - [ ] Newsletter: the frontend footer has a sign-up field, but the backend has no endpoint and stores no consent. Before collecting emails, decide whether to offer it and how consent is recorded (GDPR)
 - [ ] GDPR retention: orders keep names, phone numbers and addresses with no time limit, and there's no data export or deletion. A retention period and process are needed (see Legal checks below)
 - [ ] Google sign-in: ship it after a real test, or switch it off. `GOOGLE_CLIENT_ID` is required in production today even if it isn't used (A-08)
+- [x] **`GET /products?onSale=true`: approved and built on 2026-11-21** (uncommitted). It differs from the 2026-11-18 proposal below in two ways:
+  - It uses `offerPrice: { $ne: null }` instead of `$type`, because of Mongoose's filter types.
+  - It adds no partial index. The existing newest-first index serves the query without an in-memory sort, as the index test proves; at this catalogue size that is enough.
+
+  The frontend now shows the offers on the home page, and `/offers` redirects there. The original proposal, for the record:
+  - **Filter:** `isActive: true`, `offerPrice: { $type: "number" }`, plus `$expr: { $lt: ["$offerPrice", "$price"] }` as a guard. The model already refuses an offer that isn't below the price, but only in `save()`.
+  - **Index:** `{ isActive: 1, createdAt: -1, _id: -1 }` with `partialFilterExpression: { offerPrice: { $type: "number" } }`, so the query only scans products on offer. It also works with the category filter, as products are few.
+  - **Behaviour:** paginated and newest first like `GET /products`, combinable with `category` and `q`. It's additive: no existing response changes.
+  - **Tests:** an expired offer (set to `null`) isn't listed; hidden products and hidden categories aren't listed; it combines with `category`; and the catalogue test that refuses an in-memory sort or a collection scan covers the new index.
+  - **Frontend (then):** `/offers` showed "Offers are coming soon" until this shipped.
+- [ ] `backend/API.md` doesn't mention the 60-second wait between 2FA codes (`RESEND_MS` in `two-factor.service.ts`): logging in again within a minute sends no new code and says nothing. Found by the frontend integration tests on 2026-11-18. It belongs with the planned 2FA API feedback (`codeSent`, `retryAfterSeconds`)
 - [ ] Bulk catalogue import: on 2026-11-15 the client asked to load about 1,000 products. A spreadsheet (Excel or CSV) was recommended over PDF. This is a future requirement and nothing is designed or built yet. The development seed (`npm run seed:dev`) is for placeholder data only, not client imports
 
 ### Auth upgrade
@@ -381,6 +564,9 @@ Findings, plans and status are in `documentV1/SECURITY_AUDIT.md` §11. Nothing b
 
 ## Known Limits
 
+- Search prefix matching (2026-11-21) can't use an index: each search with `q` reads every product the other filters allow, once for the prefix match. Fine for a few thousand products; past that, consider a separate lowercase name-words field with an index.
+- A search ranks at most 1,000 whole-word and 1,000 prefix matches. Beyond that, `total` stops growing and later matches aren't reachable by paging. The bulk import of about 1,000 products stays within it.
+- Search has no typo correction: "rcie" finds nothing.
 - `shopRating` is typed in by the admin and doesn't come from customer reviews. The frontend must label it as the shop's own rating, with no review counts.
 - An image uploaded but never saved to a product is deleted by the cleanup job after 24 hours. Files uploaded before upload tickets existed (2026-11-13) have no ticket, so they are never cleaned up automatically.
 - Cloudinary can't limit file size at upload time, because neither a signature nor an upload preset supports it. So an oversized file is stored until the product save rejects it and the cleanup job deletes it from its removal ticket, and a file uploaded but never saved still stays, as before. Cloudinary's own plan limit is the hard upper bound.
