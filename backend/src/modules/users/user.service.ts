@@ -1,4 +1,9 @@
+import type { QueryFilter } from "mongoose";
+import { AppError } from "../../utils/app-error.js";
+import { pageOf, skipFor } from "../../utils/pagination.js";
+import { OrderModel } from "../orders/order.model.js";
 import { UserModel, type UserDocument, type UserRole } from "./user.model.js";
+import type { AdminUserQuery } from "./user.schema.js";
 
 export type PublicUser = {
   id: string;
@@ -36,3 +41,49 @@ export const findUserByEmailWithPassword = (email: string) =>
 
 export const createUser = (data: { username: string; email: string; passwordHash: string }) =>
   UserModel.create(data);
+
+// ---- Admin customer view (read-only) ----
+
+// The fields an admin sees: never the password hash, token version, reset token or 2FA state fields.
+const ADMIN_USER_FIELDS = "username email role emailVerified twoFactorEnabled createdAt";
+const NEWEST_FIRST = { createdAt: -1, _id: -1 } as const;
+const RECENT_ORDERS = 5;
+
+// The search text is escaped, so "." or "(a+)+" are letters to find, not a pattern to run.
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Newest first. With q, a case-insensitive part of the name or email; it reads every user the role
+// filter allows (no index), which is fine at a shop's customer count.
+export const listAdminUsers = async ({ q, role, ...pagination }: AdminUserQuery) => {
+  const filter: QueryFilter<UserDocument> = {};
+  if (role) filter.role = role;
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q), "i");
+    filter.$or = [{ username: pattern }, { email: pattern }];
+  }
+  const [items, total] = await Promise.all([
+    UserModel.find(filter)
+      .select(ADMIN_USER_FIELDS)
+      .sort(NEWEST_FIRST)
+      .skip(skipFor(pagination))
+      .limit(pagination.limit)
+      .lean(),
+    UserModel.countDocuments(filter),
+  ]);
+  return pageOf(items, total, pagination);
+};
+
+// One user with their order count and latest orders (the { user, createdAt } order index).
+export const getAdminUser = async (id: string) => {
+  const user = await UserModel.findById(id).select(ADMIN_USER_FIELDS).lean();
+  if (!user) throw AppError.notFound("User not found");
+  const [count, recent] = await Promise.all([
+    OrderModel.countDocuments({ user: id }),
+    OrderModel.find({ user: id })
+      .select("orderNumber total status createdAt")
+      .sort(NEWEST_FIRST)
+      .limit(RECENT_ORDERS)
+      .lean(),
+  ]);
+  return { user, orders: { count, recent } };
+};

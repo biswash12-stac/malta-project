@@ -9,6 +9,7 @@ import {
 } from "../../middlewares/rate-limit.middleware.js";
 import { validateRequest } from "../../middlewares/validate.middleware.js";
 import {
+  changePasswordHandler,
   disableTwoFactorHandler,
   enableTwoFactorHandler,
   forgotPasswordHandler,
@@ -25,6 +26,7 @@ import {
   verifyTwoFactorHandler,
 } from "./auth.controller.js";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
@@ -64,6 +66,15 @@ authRoutes.patch(
   requireAuth,
   validateRequest({ body: updateProfileSchema }),
   updateMeHandler
+);
+
+// The signed-in user's own password; rate-limited like login, as it checks a password.
+authRoutes.post(
+  "/change-password",
+  authRateLimit,
+  requireAuth,
+  validateRequest({ body: changePasswordSchema }),
+  changePasswordHandler
 );
 
 authRoutes.post(

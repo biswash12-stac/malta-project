@@ -6,11 +6,16 @@ import { objectIdParamSchema, paginationQuerySchema } from "../../utils/common.s
 import {
   createHandler,
   deleteHandler,
+  deletePermanentlyHandler,
   listActiveHandler,
   listAllHandler,
   updateHandler,
 } from "./category.controller.js";
-import { createCategorySchema, updateCategorySchema } from "./category.schema.js";
+import {
+  createCategorySchema,
+  deleteCategorySchema,
+  updateCategorySchema,
+} from "./category.schema.js";
 
 const adminOnly = [requireAuth, requireRole("admin")];
 
@@ -33,6 +38,14 @@ categoryRoutes.delete(
 
 // Separate from the public list, because admins also need to see hidden categories.
 export const adminCategoryRoutes = Router();
+
+// Permanent deletion: empty categories only (see the service). DELETE /categories/:id still only hides.
+adminCategoryRoutes.delete(
+  "/:id",
+  adminOnly,
+  validateRequest({ params: objectIdParamSchema, body: deleteCategorySchema }),
+  deletePermanentlyHandler
+);
 
 adminCategoryRoutes.get(
   "/",

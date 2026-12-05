@@ -2,10 +2,15 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { authRoutes } from "./modules/auth/auth.routes.js";
 import { adminCategoryRoutes, categoryRoutes } from "./modules/categories/category.routes.js";
-import { adminOrderRoutes, adminStatsRoutes } from "./modules/orders/order.admin.routes.js";
+import {
+  adminAnalyticsRoutes,
+  adminOrderRoutes,
+  adminStatsRoutes,
+} from "./modules/orders/order.admin.routes.js";
 import { orderRoutes } from "./modules/orders/order.routes.js";
 import { adminProductRoutes, productRoutes } from "./modules/products/product.routes.js";
 import { uploadRoutes } from "./modules/uploads/upload.routes.js";
+import { adminUserRoutes } from "./modules/users/user.admin.routes.js";
 import { sendSuccess } from "./utils/api-response.js";
 import { AppError } from "./utils/app-error.js";
 
@@ -45,7 +50,9 @@ router.use("/admin/products", adminProductRoutes);
 router.use("/admin/uploads", uploadRoutes);
 router.use("/orders", orderRoutes);
 router.use("/admin/orders", adminOrderRoutes);
+router.use("/admin/analytics", adminAnalyticsRoutes);
 router.use("/admin/stats", adminStatsRoutes);
+router.use("/admin/users", adminUserRoutes);
 
 // Modules are mounted here as we build them:
 // router.use("/admin", adminRoutes);

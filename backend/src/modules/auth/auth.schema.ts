@@ -65,6 +65,13 @@ export const registerSchema = z.object({
 // any other field in the body is a 400 instead of being ignored.
 export const updateProfileSchema = z.strictObject({ username: registerSchema.shape.username });
 
+// A signed-in user's own password change. Strict, so no other field can ride along. The current
+// password is checked like a login (any length up to 200); the new one follows the full policy.
+export const changePasswordSchema = z.strictObject({
+  currentPassword: z.string().min(1).max(200),
+  newPassword,
+});
+
 export const forgotPasswordSchema = z.object({ email });
 
 export const resetPasswordSchema = z.object({

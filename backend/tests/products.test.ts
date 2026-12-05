@@ -219,7 +219,10 @@ test("soft delete hides a product publicly, admins still see it, and it can retu
 
   const missing = "507f1f77bcf86cd799439011";
   assert.equal((await asAdmin("DELETE", `/products/${missing}`)).status, 404);
-  assert.equal((await asAdmin("PATCH", `/products/${missing}`, { stock: 1 })).status, 404);
+  assert.equal(
+    (await asAdmin("PATCH", `/products/${missing}`, { stock: 1, expectedStock: 0 })).status,
+    404
+  );
   assert.equal((await asAdmin("GET", `/admin/products/${missing}`)).status, 404);
 });
 
@@ -525,9 +528,9 @@ test("the 30-day window keeps only what it needs and uses the price then in effe
 
 test("a change that doesn't affect the price adds no history", async () => {
   const product = await create({ price: 1000 });
-  await asAdmin("PATCH", `/products/${product._id}`, { stock: 99 });
+  await asAdmin("PATCH", `/products/${product._id}`, { unit: "2 kg" });
   await asAdmin("PATCH", `/products/${product._id}`, { nameNp: "नयाँ" });
   const stored = await ProductModel.findById(product._id).select("+priceHistory").lean();
   assert.equal(stored?.priceHistory.length, 1);
-  assert.equal(stored?.stock, 99);
+  assert.equal(stored?.unit, "2 kg");
 });

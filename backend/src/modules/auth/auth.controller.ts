@@ -5,6 +5,7 @@ import { sendSuccess } from "../../utils/api-response.js";
 import { AppError } from "../../utils/app-error.js";
 import { toPublicUser, updateUsername } from "../users/user.service.js";
 import {
+  changePassword,
   finishTwoFactorLogin,
   googleLogin,
   login,
@@ -115,6 +116,16 @@ export const updateMeHandler = async (req: Request, res: Response) => {
   const user = await updateUsername(userIdOf(req), req.body.username);
   if (!user) throw AppError.unauthorized();
   sendSuccess(res, { user: toPublicUser(user) });
+};
+
+// The other devices are signed out; this one gets new cookies (the old ones carry the old version).
+export const changePasswordHandler = async (req: Request, res: Response) => {
+  const result = await changePassword(
+    userIdOf(req),
+    req.body.currentPassword,
+    req.body.newPassword
+  );
+  sendLoginResult(res, result);
 };
 
 export const forgotPasswordHandler = (req: Request, res: Response) => {

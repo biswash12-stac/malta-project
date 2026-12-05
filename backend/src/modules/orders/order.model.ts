@@ -9,6 +9,8 @@ export type OrderItem = {
   nameSnapshot: string;
   unitSnapshot: string;
   priceSnapshot: number; // integer cents, what the customer was charged per unit
+  skuSnapshot?: string; // the product's SKU at checkout; absent for products without one and older orders
+  costSnapshot?: number; // purchase cost per unit at checkout (admin-only); absent when unknown
   qty: number;
 };
 
@@ -32,6 +34,9 @@ export type Order = {
   status: OrderStatus;
   estimatedDeliveryDate: Date | null;
   statusHistory: OrderHistoryEntry[];
+  // Archive (soft delete), admin-side only: cancelled orders an admin moved out of the lists.
+  deletedAt: Date | null;
+  deletedBy: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -48,6 +53,8 @@ const orderSchema = new Schema<Order>(
             nameSnapshot: { type: String, required: true },
             unitSnapshot: { type: String, required: true },
             priceSnapshot: { type: Number, required: true },
+            skuSnapshot: { type: String },
+            costSnapshot: { type: Number },
             qty: { type: Number, required: true },
           },
           { _id: false }
@@ -75,6 +82,8 @@ const orderSchema = new Schema<Order>(
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true, default: "pending" },
     status: { type: String, enum: ORDER_STATUSES, required: true, default: "pending" },
     estimatedDeliveryDate: { type: Date, default: null },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     statusHistory: {
       type: [
         new Schema<OrderHistoryEntry>(

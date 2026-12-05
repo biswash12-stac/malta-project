@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { AppError } from "../../utils/app-error.js";
-import type { UserDocument } from "../users/user.model.js";
+import { UserModel, type UserDocument } from "../users/user.model.js";
 import {
   createUser,
   findUserByEmailWithPassword,
@@ -8,6 +8,7 @@ import {
   type PublicUser,
 } from "../users/user.service.js";
 import type { LoginInput, RegisterInput } from "./auth.schema.js";
+import { RefreshSessionModel } from "./refresh-session.model.js";
 import { loginWithGoogle } from "./google.service.js";
 import {
   createSession,
@@ -84,4 +85,44 @@ export const logout = async (accessToken: unknown, refreshToken: unknown): Promi
   } catch (err) {
     if (!(err instanceof AppError)) throw err;
   }
+};
+
+// A signed-in user's own password change. Errors are 400s on their field, never a 401: the frontend
+// answers a 401 by refreshing and retrying, which must not happen over a mistyped password. The update
+// is conditional on the password and token version read here, so a parallel change or reset can't be
+// overwritten, and it ends every session (tokenVersion + 1). The caller then signs this device in again.
+export const changePassword = async (
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ user: PublicUser } & SessionTokens> => {
+  const user = await UserModel.findById(userId).select("+passwordHash");
+  if (!user) throw AppError.unauthorized();
+  if (!user.passwordHash) {
+    throw AppError.badRequest("Invalid input", {
+      currentPassword: ["This account signs in with Google and has no password to change"],
+    });
+  }
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw AppError.badRequest("Invalid input", {
+      currentPassword: ["Current password is incorrect"],
+    });
+  }
+  if (newPassword === currentPassword) {
+    throw AppError.badRequest("Invalid input", {
+      newPassword: ["Choose a password different from your current one"],
+    });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+  const updated = await UserModel.findOneAndUpdate(
+    { _id: user._id, passwordHash: user.passwordHash, tokenVersion: user.tokenVersion },
+    { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+    { new: true }
+  );
+  if (!updated) {
+    throw AppError.conflict("Your password was changed at the same time. Sign in again and retry.");
+  }
+  await RefreshSessionModel.deleteMany({ user: user._id });
+  return startSession(updated) as Promise<{ user: PublicUser } & SessionTokens>;
 };
