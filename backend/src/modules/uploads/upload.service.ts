@@ -2,9 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { Types } from "mongoose";
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/app-error.js";
+import { IMAGE_FOLDERS, type ImagePurpose } from "./image.schema.js";
 import { UploadTicketModel } from "./upload-ticket.model.js";
 
-export const UPLOAD_FOLDER = "products";
+export const UPLOAD_FOLDER = IMAGE_FOLDERS.product;
+// Largest accepted width and height, in pixels (owner decision 2026-11-28). Checked from Cloudinary's own
+// record of the stored file, so this server never decodes an image.
+export const MAX_IMAGE_SIDE = 6000;
 const ALLOWED_FORMAT_LIST = ["jpg", "jpeg", "png", "webp"];
 const ALLOWED_FORMATS = ALLOWED_FORMAT_LIST.join(",");
 // For the browser's own check before uploading. The server check below is the one that counts.
@@ -33,12 +37,13 @@ const nowInSeconds = () => Math.floor(Date.now() / 1000);
 // and signs it with the allowed formats, so the file can only land at that name, and Cloudinary
 // rejects the signature after about an hour. A ticket records the name, which is how the cleanup
 // job later recognises an abandoned upload. The API secret never leaves here.
-export const createUploadSignature = async (adminId: string) => {
+export const createUploadSignature = async (adminId: string, purpose: ImagePurpose = "product") => {
   if (!isCloudinaryConfigured()) {
     throw new AppError(503, "UPLOADS_NOT_CONFIGURED", "Image uploads are not available");
   }
   const timestamp = nowInSeconds();
-  const publicId = `${UPLOAD_FOLDER}/${randomUUID()}`;
+  // The folder follows the purpose (products/ or categories/); the name is always server-chosen.
+  const publicId = `${IMAGE_FOLDERS[purpose]}/${randomUUID()}`;
   await UploadTicketModel.create({ publicId, createdBy: adminId });
   return {
     uploadUrl: apiUrl("upload"),
@@ -61,8 +66,10 @@ export const createUploadSignature = async (adminId: string) => {
 
 // An object, so tests can replace destroy() and getImage() and never touch a real account.
 export const cloudinary = {
-  // Size and format as Cloudinary stored them, or null if there's no such image.
-  getImage: async (publicId: string): Promise<{ bytes: number; format: string } | null> => {
+  // Size, format and pixel dimensions as Cloudinary stored them, or null if there's no such image.
+  getImage: async (
+    publicId: string
+  ): Promise<{ bytes: number; format: string; width: number; height: number } | null> => {
     const path = publicId.split("/").map(encodeURIComponent).join("/");
     const credentials = Buffer.from(
       `${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`
@@ -73,13 +80,21 @@ export const cloudinary = {
     );
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Cloudinary answered ${res.status}`);
-    const { bytes, format } = (await res.json()) as { bytes?: unknown; format?: unknown };
+    const { bytes, format, width, height } = (await res.json()) as Record<string, unknown>;
+    const positive = (value: unknown): value is number =>
+      typeof value === "number" && Number.isFinite(value) && value > 0;
     // A record we can't read is an error, not an image: the caller then refuses the save (503)
     // and deletes nothing, because it can't tell whether the file is acceptable.
-    if (typeof bytes !== "number" || !Number.isFinite(bytes) || typeof format !== "string") {
+    if (
+      typeof bytes !== "number" ||
+      !Number.isFinite(bytes) ||
+      typeof format !== "string" ||
+      !positive(width) ||
+      !positive(height)
+    ) {
       throw new Error("Cloudinary sent an unexpected image record");
     }
-    return { bytes, format };
+    return { bytes, format, width, height };
   },
 
   destroy: async (publicId: string): Promise<void> => {
@@ -102,10 +117,14 @@ export const cloudinary = {
   },
 };
 
-// The browser uploads straight to Cloudinary, and a signature can't limit file size, so the size
-// and real stored format are checked here, before a product may use the image. Rejected files are
+// The browser uploads straight to Cloudinary, and a signature can't limit file size or dimensions, so
+// the size, pixel dimensions and real stored format are checked here, before a product may use the image. Rejected files are
 // queued for removal; the cleanup deletes them later under its claim and in-use rules.
-export const assertImagesAllowed = async (publicIds: string[]): Promise<void> => {
+// detailsField names the request field in the 400 (images for a product, image for a category).
+export const assertImagesAllowed = async (
+  publicIds: string[],
+  detailsField: "images" | "image" = "images"
+): Promise<void> => {
   if (!isCloudinaryConfigured() || publicIds.length === 0) return;
 
   const images = await Promise.all(
@@ -127,12 +146,15 @@ export const assertImagesAllowed = async (publicIds: string[]): Promise<void> =>
     } else if (stored.bytes > env.UPLOAD_MAX_BYTES) {
       problems.push(`${publicId}: larger than ${maxMb} MB`);
       rejected.push(publicId);
+    } else if (stored.width > MAX_IMAGE_SIDE || stored.height > MAX_IMAGE_SIDE) {
+      problems.push(`${publicId}: larger than ${MAX_IMAGE_SIDE} × ${MAX_IMAGE_SIDE} pixels`);
+      rejected.push(publicId);
     }
   });
   if (problems.length > 0) {
     // Queued, not deleted here: the cleanup deletes them under its claim and in-use rules.
     await queueImageRemoval(rejected);
-    throw AppError.badRequest("Invalid input", { images: problems });
+    throw AppError.badRequest("Invalid input", { [detailsField]: problems });
   }
 };
 

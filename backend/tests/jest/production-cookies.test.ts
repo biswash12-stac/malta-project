@@ -16,6 +16,7 @@ beforeAll(async () => {
     SMTP_USER: "jest",
     SMTP_PASS: "jest",
     MAIL_FROM: "no-reply@shop.test",
+    ORDER_NOTIFY_EMAIL: "orders@shop.test",
     GOOGLE_CLIENT_ID: "jest-client-id",
     CLOUDINARY_CLOUD_NAME: "jest",
     CLOUDINARY_API_KEY: "jest",
@@ -31,7 +32,7 @@ describe("cookies in production", () => {
     const res = await request(app).post("/api/v1/auth/register").send({
       username: "Prod",
       email: "prod@example.com",
-      password: "correct-horse-battery",
+      password: "Correct-Horse-Battery-9",
     });
     expect(res.status).toBe(201);
 

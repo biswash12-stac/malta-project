@@ -13,7 +13,7 @@ import { OrderModel } from "../../src/modules/orders/order.model.js";
 import { UserModel } from "../../src/modules/users/user.model.js";
 import { startTestDb, stopTestDb } from "./helpers/test-db.js";
 
-const PASSWORD = "correct-horse-battery";
+const PASSWORD = "Correct-Horse-Battery-9";
 const JWT_SHAPE = /eyJ[\w-]+\.[\w-]+\.[\w-]+/;
 const OTHER_ID = "507f1f77bcf86cd799439011";
 
@@ -195,7 +195,8 @@ describe("other customers' data", () => {
 
 describe("checkout values come from the server", () => {
   it("a checkout carrying a user id, prices, a fee or a total is refused before any work", async () => {
-    const items = [{ productId: OTHER_ID, qty: 1 }];
+    // A valid line (with the shown price, R-09), so each case is refused only for its extra field.
+    const items = [{ productId: OTHER_ID, qty: 1, price: 1 }];
     const delivery = { name: "Alice", phone: "79123456", address: "2 Triq", locality: "Gzira" };
     for (const extra of [
       { user: OTHER_ID },
@@ -212,9 +213,11 @@ describe("checkout values come from the server", () => {
         code: "VALIDATION_ERROR",
       });
     }
+    // Lines carry the price the customer was shown (R-09), which is only compared, never charged
+    // (tests/checkout-prices.test.ts). A line can't set the stored, charged price.
     const priced = await alice
       .post("/api/v1/orders")
-      .send({ items: [{ productId: OTHER_ID, qty: 1, price: 1 }], delivery });
+      .send({ items: [{ productId: OTHER_ID, qty: 1, price: 1, priceSnapshot: 1 }], delivery });
     expect(priced.status).toBe(400);
   });
 });

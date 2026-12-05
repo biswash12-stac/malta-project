@@ -2,6 +2,7 @@ import { app } from "./app.js";
 import { env } from "./config/env.js";
 import { connectDB } from "./config/db.js";
 import { logger } from "./utils/logger.js";
+import { startNotificationSchedule } from "./modules/notifications/notification.service.js";
 import { startUploadCleanupSchedule } from "./modules/uploads/upload-cleanup.js";
 import { isCloudinaryConfigured } from "./modules/uploads/upload.service.js";
 import mongoose from "mongoose";
@@ -11,19 +12,23 @@ const start = async (): Promise<void> => {
   await connectDB();
 
   // 2. Bind the port.
-  const server = app.listen(env.PORT, (err?: Error) => {
+  const server = app.listen(env.PORT, env.HOST, (err?: Error) => {
     // Express 5 also calls this when binding fails, e.g. the port is already in use.
     if (err) {
-      logger.error(`Could not listen on port ${env.PORT}: ${err.message}`);
+      logger.error(`Could not listen on ${env.HOST}:${env.PORT}: ${err.message}`);
       process.exit(1);
     }
-    logger.info(`Server listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+    const shownHost = env.HOST.includes(":") ? `[${env.HOST}]` : env.HOST;
+    logger.info(`Server listening on http://${shownHost}:${env.PORT} (${env.NODE_ENV})`);
   });
 
   // 3. Hourly cleanup of abandoned image uploads (see upload-cleanup.ts). Only with Cloudinary set up.
   const stopUploadCleanup = isCloudinaryConfigured() ? startUploadCleanupSchedule() : () => {};
 
-  // 4. Graceful shutdown.
+  // 4. Order emails (see notification.service.ts): sent after checkout, retried every minute.
+  const stopNotifications = startNotificationSchedule();
+
+  // 5. Graceful shutdown.
   //    Render sends SIGTERM before killing the process. We close the HTTP server
   //    (stop accepting new requests), then close the DB (finish in-flight writes),
   //    then exit. If we don't do this, in-flight orders/stock decrements can be
@@ -31,6 +36,7 @@ const start = async (): Promise<void> => {
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`${signal} received — shutting down`);
     stopUploadCleanup();
+    stopNotifications();
 
     server.close(async () => {
       try {

@@ -19,12 +19,16 @@ let destroyMock: {
 let count = 0;
 // What the fake Cloudinary reports for each image. Unlisted images are small JPGs.
 const MAX_BYTES = 5 * 1024 * 1024;
-let stored = new Map<string, { bytes: number; format: string } | null>();
+type StoredImage = { bytes: number; format: string; width?: number; height?: number };
+let stored = new Map<string, StoredImage | null>();
 let checked: string[] = [];
 let getImageMock: { mock: { restore: () => void } };
 const fakeGetImage = async (publicId: string) => {
   checked.push(publicId);
-  return stored.has(publicId) ? stored.get(publicId)! : { bytes: 100_000, format: "jpg" };
+  // Unlisted images, and listed ones without dimensions, are 800 × 800.
+  if (!stored.has(publicId)) return { bytes: 100_000, format: "jpg", width: 800, height: 800 };
+  const record = stored.get(publicId)!;
+  return record && { width: 800, height: 800, ...record };
 };
 
 const image = (name: string) => ({
@@ -353,6 +357,21 @@ test("an image at the size limit is accepted, and one byte over is rejected and 
   assert.deepEqual(destroyed, ["products/too-big"]);
 });
 
+test("an image up to 6,000 pixels per side is accepted; one pixel more on either side is rejected and deleted", async () => {
+  stored.set("products/at-pixel-limit", { bytes: 1000, format: "jpg", width: 6000, height: 6000 });
+  stored.set("products/too-wide", { bytes: 1000, format: "jpg", width: 6001, height: 100 });
+  stored.set("products/too-tall", { bytes: 1000, format: "png", width: 100, height: 6001 });
+
+  assert.equal((await createProduct([image("at-pixel-limit")])).status, 201);
+  for (const name of ["too-wide", "too-tall"]) {
+    const res = await createProduct([image(name)]);
+    assert.equal(res.status, 400, name);
+    assert.match(res.body.error.details.images[0], /6000 × 6000 pixels/, name);
+  }
+  await cleanupAfterGrace();
+  assert.deepEqual([...destroyed].sort(), ["products/too-tall", "products/too-wide"]);
+});
+
 test("an image Cloudinary stored in another format is rejected and deleted", async () => {
   stored.set("products/animated", { bytes: 1000, format: "gif" });
   const res = await createProduct([image("animated")]);
@@ -455,10 +474,23 @@ test("image checks use the Admin API with Basic auth, and a 404 means not found"
     sent.push({ url, auth: new Headers(init.headers).get("authorization") });
     return url.endsWith("/gone")
       ? new Response(JSON.stringify({ error: { message: "Resource not found" } }), { status: 404 })
-      : new Response(JSON.stringify({ bytes: 1234, format: "webp", public_id: "products/abc" }));
+      : new Response(
+          JSON.stringify({
+            bytes: 1234,
+            format: "webp",
+            width: 1200,
+            height: 900,
+            public_id: "products/abc",
+          })
+        );
   });
   try {
-    assert.deepEqual(await cloudinary.getImage("products/abc"), { bytes: 1234, format: "webp" });
+    assert.deepEqual(await cloudinary.getImage("products/abc"), {
+      bytes: 1234,
+      format: "webp",
+      width: 1200,
+      height: 900,
+    });
     assert.equal(await cloudinary.getImage("products/gone"), null);
   } finally {
     fetchMock.mock.restore();
@@ -487,6 +519,9 @@ test("a malformed Cloudinary image record fails closed with a 503 and deletes no
     { bytes: "12", format: "jpg" }, // bytes not a number
     { bytes: 1000 }, // format missing
     { bytes: 1000, format: 7 }, // format not a string
+    { bytes: 1000, format: "jpg", height: 10 }, // width missing
+    { bytes: 1000, format: "jpg", width: 10, height: "10" }, // height not a number
+    { bytes: 1000, format: "jpg", width: 0, height: 10 }, // no pixels
   ];
   getImageMock.mock.restore();
   const realFetch = globalThis.fetch;

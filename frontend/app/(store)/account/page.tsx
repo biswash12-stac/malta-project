@@ -4,10 +4,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { loginPath } from "@/lib/navigation";
+import { apiErrorMessage } from "@/lib/api/client";
+import { PROFILE_NAME_MAX, profileNameError } from "@/lib/profile";
 import {
   UserRound,
   Mail,
-  Phone,
   MapPin,
   Save,
   LogOut,
@@ -25,9 +27,8 @@ function ProfileForm() {
   const { user, updateProfile, logout } = useAuth();
   const router = useRouter();
 
-  const [name, setName] = useState(user?.name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
-  const [address, setAddress] = useState(user?.address ?? "");
+  const [name, setName] = useState(user?.username ?? "");
+  const [saving, setSaving] = useState(false);
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">(
@@ -36,34 +37,42 @@ function ProfileForm() {
 
   if (!user) return null;
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const unchanged = name.trim() === user.username;
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (saving) return;
     setMessage("");
 
-    if (!name.trim()) {
-      setMessage("Please enter your full name.");
+    const invalid = profileNameError(name);
+    if (invalid) {
+      setMessage(invalid);
       setMessageType("error");
       return;
     }
 
-    const success = updateProfile({
-      name: name.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-    });
-
-    if (success) {
-      setMessage("Your profile has been updated successfully!");
+    setSaving(true);
+    try {
+      await updateProfile(name);
+      setName(name.trim());
+      setMessage("Your name has been updated.");
       setMessageType("success");
-    } else {
-      setMessage("Unable to update your profile. Please try again.");
+    } catch (err) {
+      setMessage(apiErrorMessage(err));
       setMessageType("error");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
+  const handleLogout = async () => {
+    try {
+      await logout();
+      router.push("/login");
+    } catch {
+      setMessage("Couldn't log out. Check your connection and try again.");
+      setMessageType("error");
+    }
   };
 
   return (
@@ -88,7 +97,7 @@ function ProfileForm() {
             My Profile
           </h1>
 
-          <p className="mt-2 text-gray-500">
+          <p className="mt-2 text-gray-600">
             Manage your personal information and account details.
           </p>
         </div>
@@ -102,10 +111,10 @@ function ProfileForm() {
               </div>
 
               <h2 className="mt-4 text-xl font-bold text-gray-900">
-                {user.name}
+                {user.username}
               </h2>
 
-              <p className="mt-1 break-all text-sm text-gray-500">
+              <p className="mt-1 break-all text-sm text-gray-600">
                 {user.email}
               </p>
 
@@ -122,18 +131,8 @@ function ProfileForm() {
            
             <div className="space-y-3 text-sm text-gray-600">
               <div className="flex items-center gap-3">
-                <Mail size={17} className="shrink-0 text-gray-400" />
+                <Mail size={17} className="shrink-0 text-gray-600" />
                 <span className="break-all">{user.email}</span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <Phone size={17} className="shrink-0 text-gray-400" />
-                <span>{phone || "No phone added"}</span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <MapPin size={17} className="shrink-0 text-gray-400" />
-                <span>{address || "No address added"}</span>
               </div>
             </div>
 
@@ -142,7 +141,7 @@ function ProfileForm() {
 
             <Link
               href="/orders"
-              className="group flex items-center justify-between rounded-xl border border-gray-200 p-4 transition hover:border-green-600 hover:bg-green-50"
+              className="group flex items-center justify-between rounded-xl border border-gray-200 p-4 transition hover:border-green-700 hover:bg-green-50"
             >
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-green-100 text-green-700">
@@ -153,7 +152,7 @@ function ProfileForm() {
                   <h3 className="text-sm font-bold text-gray-900">
                     My Orders
                   </h3>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-gray-600">
                     Track your purchases
                   </p>
                 </div>
@@ -161,14 +160,14 @@ function ProfileForm() {
 
               <ChevronRight
                 size={19}
-                className="text-gray-400 transition group-hover:translate-x-1 group-hover:text-green-700"
+                className="text-gray-600 transition group-hover:translate-x-1 group-hover:text-green-700"
               />
             </Link>
 
             
             <button
               onClick={handleLogout}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-50"
             >
               <LogOut size={17} />
               Logout
@@ -182,15 +181,15 @@ function ProfileForm() {
                 Personal Information
               </h2>
 
-              <p className="mt-1 text-sm text-gray-500">
-                Update your details below to keep your account information
-                current.
+              <p className="mt-1 text-sm text-gray-600">
+                You can change the name on your account here.
               </p>
             </div>
 
-         
+
             {message && (
               <div
+                role={messageType === "error" ? "alert" : "status"}
                 className={`mb-6 flex items-center gap-3 rounded-xl p-4 text-sm ${
                   messageType === "success"
                     ? "bg-green-50 text-green-700"
@@ -220,7 +219,7 @@ function ProfileForm() {
                 <div className="relative">
                   <UserRound
                     size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600"
                   />
 
                   <input
@@ -229,8 +228,10 @@ function ProfileForm() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your full name"
+                    autoComplete="name"
+                    maxLength={PROFILE_NAME_MAX}
                     required
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-11 pr-4 text-sm text-gray-900 outline-none transition focus:border-green-600 focus:bg-white"
+                    className="w-full rounded-xl border border-gray-500 bg-gray-50 py-3.5 pl-11 pr-4 text-sm text-gray-900 outline-none transition focus:border-green-700 focus:bg-white"
                   />
                 </div>
               </div>
@@ -246,7 +247,7 @@ function ProfileForm() {
                 <div className="relative">
                   <Mail
                     size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-600"
                   />
 
                   <input
@@ -254,72 +255,29 @@ function ProfileForm() {
                     type="email"
                     value={user.email}
                     readOnly
-                    className="w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-100 py-3.5 pl-11 pr-4 text-sm text-gray-500 outline-none"
+                    className="w-full cursor-not-allowed rounded-xl border border-gray-500 bg-gray-100 py-3.5 pl-11 pr-4 text-sm text-gray-600 outline-none"
                   />
                 </div>
 
-                <p className="mt-2 text-xs text-gray-400">
+                <p className="mt-2 text-xs text-gray-600">
                   Your registered email address cannot be changed here.
                 </p>
               </div>
 
-              <div>
-                <label
-                  htmlFor="phone"
-                  className="mb-2 block text-sm font-semibold text-gray-700"
-                >
-                  Phone Number
-                </label>
-
-                <div className="relative">
-                  <Phone
-                    size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                  />
-
-                  <input
-                    id="phone"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Enter your phone number"
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-11 pr-4 text-sm text-gray-900 outline-none transition focus:border-green-600 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="address"
-                  className="mb-2 block text-sm font-semibold text-gray-700"
-                >
-                  Delivery Address
-                </label>
-
-                <div className="relative">
-                  <MapPin
-                    size={18}
-                    className="absolute left-4 top-4 text-gray-400"
-                  />
-
-                  <textarea
-                    id="address"
-                    rows={3}
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Enter your delivery address"
-                    className="w-full resize-none rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-11 pr-4 text-sm text-gray-900 outline-none transition focus:border-green-600 focus:bg-white"
-                  />
-                </div>
-              </div>
+              <p className="flex items-start gap-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+                <MapPin size={18} className="mt-0.5 shrink-0 text-gray-600" />
+                Your phone number and delivery address are entered at checkout,
+                for each order.
+              </p>
 
               <div className="border-t border-gray-100 pt-6">
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-green-800 sm:w-auto"
+                  disabled={saving || unchanged}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
                   <Save size={18} />
-                  Save Changes
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -331,14 +289,16 @@ function ProfileForm() {
 }
 
 export default function AccountPage() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, endedByLogout } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (!isLoading && !user) {
-      router.replace("/login");
+      // Back to the account page after logging in (also after a session expires here); after an
+      // explicit logout, plain /login.
+      router.replace(endedByLogout ? "/login" : loginPath("/account"));
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, user, router, endedByLogout]);
 
   if (isLoading) {
     return (
@@ -355,7 +315,7 @@ export default function AccountPage() {
           Login Required
         </h2>
 
-        <p className="mt-2 text-gray-500">
+        <p className="mt-2 text-gray-600">
           Please log in to access your profile.
         </p>
 

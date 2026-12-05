@@ -9,7 +9,7 @@ let mongo: MongoMemoryServer;
 let server: Server;
 let base: string;
 
-const PASSWORD = "correct-horse-battery";
+const PASSWORD = "Correct-Horse-Battery-9";
 
 const post = (path: string, body: unknown) =>
   fetch(`${base}/api/v1/auth/${path}`, {
@@ -65,7 +65,7 @@ test("the password schema blocks common passwords and allows others", async () =
   ]) {
     assert.equal(accepts(weak), false, weak);
   }
-  for (const fine of [PASSWORD, "password-123", "aaaaaaab"]) {
+  for (const fine of [PASSWORD, "Password-123", "Aaaaaaa1!"]) {
     assert.equal(accepts(fine), true, fine);
   }
 });
@@ -73,7 +73,12 @@ test("the password schema blocks common passwords and allows others", async () =
 test("registering with a common password returns a 400 naming the field", async () => {
   const res = await register("weak@shop.example", "pass1234");
   assert.equal(res.status, 400);
-  assert.deepEqual((await res.json()).error.details.password, ["This password is too common"]);
+  // Every rule it breaks is named, in the API's usual { field: [messages] } shape.
+  assert.deepEqual((await res.json()).error.details.password, [
+    "Password must contain an uppercase letter (A–Z)",
+    "Password must contain a special character, such as ! @ # $ %",
+    "This password is too common",
+  ]);
 });
 
 test("HTML form posts are not read, so another site can't submit a login", async () => {

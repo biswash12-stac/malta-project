@@ -23,14 +23,14 @@ export default function DeleteCategoryDialog({
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50">
-            <AlertTriangle size={24} className="text-red-600" />
+            <AlertTriangle size={24} className="text-red-700" />
           </div>
 
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close dialog"
-            className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-black"
+            className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 hover:text-black"
           >
             <X size={20} />
           </button>
@@ -40,12 +40,12 @@ export default function DeleteCategoryDialog({
           Delete Category?
         </h2>
 
-        <p className="mt-2 text-sm leading-6 text-gray-500">
+        <p className="mt-2 text-sm leading-6 text-gray-600">
           Are you sure you want to delete{" "}
           <span className="font-semibold text-gray-900">
             {categoryName}
           </span>
-          ? This action cannot be undone.
+          ? It will be hidden from the shop, together with its products. You can show it again later.
         </p>
 
         <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

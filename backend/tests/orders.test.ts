@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, mock, test } from "node:test";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
+import { withShownPrices } from "./helpers/shown-prices.js";
 
 let mongo: MongoMemoryReplSet;
 let server: Server;
@@ -39,6 +40,7 @@ const api = async (
     headers,
   }: { body?: unknown; cookie?: string; ip?: string; headers?: Record<string, string> } = {}
 ): Promise<{ status: number; body: any; setCookies: string[] }> => {
+  if (method === "POST" && path === "/orders") body = await withShownPrices(body);
   const res = await fetch(`${base}/api/v1${path}`, {
     method,
     headers: {
@@ -55,7 +57,7 @@ const api = async (
 
 const register = async (email: string) => {
   const res = await api("POST", "/auth/register", {
-    body: { username: "Test", email, password: "password-123" },
+    body: { username: "Test", email, password: "Password-123" },
   });
   assert.equal(res.status, 201);
   return res.setCookies[0]?.split(";")[0] ?? "";

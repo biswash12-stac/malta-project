@@ -1,94 +1,67 @@
-
 "use client";
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { apiErrorMessage } from "@/lib/api/client";
+import { SITE_NAME } from "@/lib/site";
 
+// Step 1 of a password reset: the backend emails a 30-minute link to /reset-password.
+// It answers the same way whether or not the email has an account, so this page never says which.
 export default function ForgotPasswordPage() {
-  const router = useRouter();
-  const { resetPassword } = useAuth();
+  const { requestPasswordReset } = useAuth();
 
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleReset = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
 
-    if (!email.trim() || !password || !confirmPassword) {
-      setError("Please complete all fields.");
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Your new password must be at least 8 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
     setLoading(true);
-
-    const updated = resetPassword(email, password);
-
-    if (!updated) {
-      setError("No customer account was found with this email.");
+    try {
+      await requestPasswordReset(email);
+      setSent(true);
+    } catch (err) {
+      // 429 after 5 requests an hour, per IP or per email.
+      setError(apiErrorMessage(err));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    setSuccess(true);
-    setLoading(false);
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f8faf9] px-5 py-12">
+    <main className="flex min-h-screen items-center justify-center bg-[#FBF7EF] px-5 py-12">
       <div className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-7 shadow-xl shadow-black/5 sm:p-10">
-
-        <Link
-          href="/"
-          className="text-2xl font-bold tracking-tight text-[#171717]"
-        >
-          Malta<span className="text-[#35C477]">.</span>
+        <Link href="/" className="text-2xl font-bold tracking-tight text-[#1F1A14]">
+          {SITE_NAME}<span className="text-green-700">.</span>
         </Link>
 
-        {success ? (
+        {sent ? (
           <div className="py-12 text-center">
-            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[#35C477]/10 text-[#35C477]">
+            <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[#35C477]/10 text-green-700">
               <CheckCircle2 size={34} />
             </div>
 
-            <h1 className="text-2xl font-bold">
-              Password Updated!
-            </h1>
+            <h1 className="text-2xl font-bold">Check your email</h1>
 
-            <p className="mt-3 text-sm leading-6 text-gray-500">
-              Your demo account password has been updated successfully.
-              You can now sign in using your new password.
+            <p className="mt-3 text-sm leading-6 text-gray-600">
+              If that email has an account, we&apos;ve sent a link to choose a new password. The link
+              expires in 30 minutes.
             </p>
 
             <Link
               href="/login"
-              className="mt-8 flex w-full items-center justify-center rounded-xl bg-[#35C477] px-5 py-4 text-sm font-semibold text-white transition hover:bg-[#2eae68]"
+              className="mt-8 flex w-full items-center justify-center rounded-xl bg-green-700 px-5 py-4 text-sm font-semibold text-white transition hover:bg-green-800"
             >
               Back to Login
             </Link>
@@ -98,27 +71,24 @@ export default function ForgotPasswordPage() {
             <div className="mb-8 mt-12">
               <Link
                 href="/login"
-                className="mb-7 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#35C477]"
+                className="mb-7 inline-flex items-center gap-2 text-sm text-gray-600 transition hover:text-green-800"
               >
                 <ArrowLeft size={16} />
                 Back to login
               </Link>
 
-              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-[#35C477]">
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-green-700">
                 Account recovery
               </p>
 
-              <h1 className="text-3xl font-bold tracking-tight text-2xl text-black">
-                Reset Password
-              </h1>
+              <h1 className="text-3xl font-bold tracking-tight text-black">Reset Password</h1>
 
-              <p className="mt-3 text-sm leading-6 text-gray-500">
-                Enter your registered email and choose a new password
-                for your Malta demo account.
+              <p className="mt-3 text-sm leading-6 text-gray-600">
+                Enter your registered email and we&apos;ll send you a link to choose a new password.
               </p>
             </div>
 
-            <form onSubmit={handleReset} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-700">
                   Email Address
@@ -131,66 +101,12 @@ export default function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="malta@gmail.com"
-                  className="w-full rounded-xl text-gray-700 border border-gray-200 px-4 py-3.5 text-sm outline-none transition focus:border-[#35C477] focus:ring-4 focus:ring-[#35C477]/10"
+                  className="w-full rounded-xl text-gray-700 border border-gray-500 px-4 py-3.5 text-sm outline-none transition focus:border-green-700 focus:ring-4 focus:ring-green-700/15"
                 />
               </div>
 
-              <div>
-                <label htmlFor="password" className="mb-2 block text-sm font-medium text-gray-700">
-                  New Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter new password"
-                    className="w-full rounded-xl text-gray-700 border border-gray-200 px-4 py-3.5 pr-12 text-sm outline-none transition focus:border-[#35C477] focus:ring-4 focus:ring-[#35C477]/10"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                  >
-                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-gray-700">
-                  Confirm New Password
-                </label>
-
-                <div className="relative">
-                  <input
-                    id="confirmPassword"
-                    type={showConfirm ? "text" : "password"}
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Confirm new password"
-                    className="w-full rounded-xl text-gray-700 border border-gray-200 px-4 py-3.5 pr-12 text-sm outline-none transition focus:border-[#35C477] focus:ring-4 focus:ring-[#35C477]/10"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm(!showConfirm)}
-                    aria-label={showConfirm ? "Hide password" : "Show password"}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                  >
-                    {showConfirm ? <EyeOff size={19} /> : <Eye size={19} />}
-                  </button>
-                </div>
-              </div>
-
               {error && (
-                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+                <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
                   {error}
                 </p>
               )}
@@ -198,16 +114,11 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl bg-[#35C477] px-5 py-4 text-sm font-semibold text-white transition hover:bg-[#2eae68] disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-xl bg-green-700 px-5 py-4 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Updating Password..." : "Update Password"}
+                {loading ? "Sending..." : "Send Reset Link"}
               </button>
             </form>
-
-            <p className="mt-8 text-center text-xs leading-5 text-gray-400">
-              Demo mode: this updates the password stored in this browser.
-              It does not send an email.
-            </p>
           </>
         )}
       </div>

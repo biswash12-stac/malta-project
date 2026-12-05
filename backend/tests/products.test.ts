@@ -40,7 +40,7 @@ const registerCookie = async (email: string) => {
   const res = await fetch(`${base}/api/v1/auth/register`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ username: "Test", email, password: "password-123" }),
+    body: JSON.stringify({ username: "Test", email, password: "Password-123" }),
   });
   assert.equal(res.status, 201);
   return res.headers.getSetCookie()[0]?.split(";")[0] ?? "";
@@ -219,7 +219,10 @@ test("soft delete hides a product publicly, admins still see it, and it can retu
 
   const missing = "507f1f77bcf86cd799439011";
   assert.equal((await asAdmin("DELETE", `/products/${missing}`)).status, 404);
-  assert.equal((await asAdmin("PATCH", `/products/${missing}`, { stock: 1 })).status, 404);
+  assert.equal(
+    (await asAdmin("PATCH", `/products/${missing}`, { stock: 1, expectedStock: 0 })).status,
+    404
+  );
   assert.equal((await asAdmin("GET", `/admin/products/${missing}`)).status, 404);
 });
 
@@ -283,6 +286,122 @@ test("search covers both names and the description; filters and pages work", asy
   assert.deepEqual(
     admin.body.data.items.map((p: { slug: string }) => p.slug),
     [cumin.slug]
+  );
+});
+
+test("onSale=true lists only products with a live offer, newest first, with the other filters", async () => {
+  const category = await createCategory("Offer Shelf");
+  const plain = await create({ nameEn: "Plain Lentils", category: category._id });
+  const older = await create({ nameEn: "Discount Oats", category: category._id, offerPrice: 800 });
+  const newer = await create({
+    nameEn: "Discount Honey",
+    category: category._id,
+    offerPrice: 900,
+    isFeatured: true,
+  });
+  const hidden = await create({
+    nameEn: "Discount Hidden",
+    category: category._id,
+    offerPrice: 700,
+  });
+  await asAdmin("DELETE", `/products/${hidden._id}`);
+  const ended = await create({
+    nameEn: "Ended Offer Tea",
+    category: category._id,
+    offerPrice: 900,
+  });
+  assert.equal(
+    (await asAdmin("PATCH", `/products/${ended._id}`, { offerPrice: null })).status,
+    200
+  );
+
+  assert.deepEqual(await publicSlugs("category=offer-shelf&onSale=true"), [newer.slug, older.slug]);
+  assert.deepEqual(await publicSlugs("category=offer-shelf&onSale=true&featured=true"), [
+    newer.slug,
+  ]);
+  assert.deepEqual(await publicSlugs("onSale=true&q=honey"), [newer.slug]);
+
+  const everyOffer = await api("GET", "/products?onSale=true&limit=50");
+  const slugs = everyOffer.body.data.items.map((p: { slug: string }) => p.slug);
+  assert.ok(slugs.includes(older.slug) && slugs.includes(newer.slug));
+  for (const left of [plain, hidden, ended]) assert.ok(!slugs.includes(left.slug), left.nameEn);
+  for (const p of everyOffer.body.data.items) {
+    assert.ok(p.offerPrice !== null && p.offerPrice < p.priorLowestPrice, p.slug);
+  }
+
+  // A record written around the model's save() check (offer not below the price) is never listed.
+  const corrupt = await create({
+    nameEn: "Broken Offer Rice",
+    category: category._id,
+    offerPrice: 500,
+  });
+  await ProductModel.updateOne({ _id: corrupt._id }, { $set: { offerPrice: 1000 } });
+  assert.ok(!(await publicSlugs("category=offer-shelf&onSale=true")).includes(corrupt.slug));
+
+  for (const query of ["onSale=false", "onSale=1", "onSale=", "onSale[$ne]=x"]) {
+    assert.equal((await api("GET", `/products?${query}`)).status, 400, query);
+  }
+});
+
+test("search also matches the start of any word in either name, ranked after whole words", async () => {
+  const category = await createCategory("Drinks Shelf");
+  const bull = await create({
+    nameEn: "Red Bull Energy 250 ml",
+    nameNp: "रेड बुल",
+    category: category._id,
+  });
+  const tee = await create({ nameEn: "Redwood T-Shirt", category: category._id });
+  const wine = await create({ nameEn: "Dry Red Wine", category: category._id });
+  const juice = await create({
+    nameEn: "Cherry Juice",
+    description: "A deep red drink",
+    category: category._id,
+  });
+  const scope = "category=drinks-shelf&limit=50";
+
+  // Whole-word name matches first, then name prefixes, then description-only matches.
+  const red = await publicSlugs(`${scope}&q=red`);
+  assert.deepEqual(red.slice(0, 2).sort(), [bull.slug, wine.slug].sort());
+  assert.deepEqual(red.slice(2), [tee.slug, juice.slug]);
+
+  // Partial words, any case; descriptions are not prefix-matched.
+  assert.deepEqual(
+    (await publicSlugs(`${scope}&q=re`)).sort(),
+    [bull.slug, tee.slug, wine.slug].sort()
+  );
+  assert.deepEqual(await publicSlugs(`${scope}&q=REDW`), [tee.slug]);
+  assert.deepEqual(await publicSlugs(`${scope}&q=bu`), [bull.slug], "start of a later word");
+  assert.deepEqual(await publicSlugs(`${scope}&q=shirt`), [tee.slug], "after a hyphen");
+  assert.deepEqual(await publicSlugs(`${scope}&q=edw`), [], "not the middle of a word");
+  assert.deepEqual(
+    await publicSlugs(`${scope}&q=${encodeURIComponent("रे")}`),
+    [bull.slug],
+    "Nepali"
+  );
+  assert.equal((await publicSlugs(`${scope}&q=red%20bu`))[0], bull.slug, "every typed word counts");
+
+  // Regex characters are matched literally, never interpreted.
+  for (const q of [".*", "(re", "[r]", "re|ch", "\\"]) {
+    const res = await api("GET", `/products?${scope}&q=${encodeURIComponent(q)}`);
+    assert.equal(res.status, 200, q);
+    assert.deepEqual(res.body.data.items, [], q);
+  }
+
+  // Pages split one ranked list: no overlap, and the total counts every match.
+  const page1 = await api("GET", `/products?category=drinks-shelf&q=re&limit=2`);
+  const page2 = await api("GET", `/products?category=drinks-shelf&q=re&limit=2&page=2`);
+  assert.equal(page1.body.data.pagination.total, 3);
+  assert.equal(page1.body.data.pagination.totalPages, 2);
+  const both = [...page1.body.data.items, ...page2.body.data.items].map(
+    (p: { slug: string }) => p.slug
+  );
+  assert.deepEqual(both.sort(), [bull.slug, tee.slug, wine.slug].sort());
+
+  // Admin search gets the same matching.
+  const admin = await asAdmin("GET", `/admin/products?category=${category._id}&q=redw`);
+  assert.deepEqual(
+    admin.body.data.items.map((p: { slug: string }) => p.slug),
+    [tee.slug]
   );
 });
 
@@ -409,9 +528,9 @@ test("the 30-day window keeps only what it needs and uses the price then in effe
 
 test("a change that doesn't affect the price adds no history", async () => {
   const product = await create({ price: 1000 });
-  await asAdmin("PATCH", `/products/${product._id}`, { stock: 99 });
+  await asAdmin("PATCH", `/products/${product._id}`, { unit: "2 kg" });
   await asAdmin("PATCH", `/products/${product._id}`, { nameNp: "नयाँ" });
   const stored = await ProductModel.findById(product._id).select("+priceHistory").lean();
   assert.equal(stored?.priceHistory.length, 1);
-  assert.equal(stored?.stock, 99);
+  assert.equal(stored?.unit, "2 kg");
 });

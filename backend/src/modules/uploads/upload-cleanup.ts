@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { acquireJobLock, releaseJobLock, renewJobLock } from "../../utils/job-lock.js";
 import { logger } from "../../utils/logger.js";
+import { CategoryModel } from "../categories/category.model.js";
 import { ProductModel } from "../products/product.model.js";
 import { UploadTicketModel } from "./upload-ticket.model.js";
 import { cloudinary, isCloudinaryConfigured, leaseIsFree } from "./upload.service.js";
@@ -37,8 +38,13 @@ const empty = (status: UploadCleanupResult["status"]): UploadCleanupResult => ({
   failed: 0,
 });
 
-const isUsedByProduct = async (publicId: string) =>
-  Boolean(await ProductModel.exists({ "images.publicId": publicId }));
+// In use by any product or any category: either keeps the file. (Each only accepts its own folder,
+// but the check covers both, so a file is never deleted while anything still points at it.)
+const isImageInUse = async (publicId: string) =>
+  Boolean(
+    (await ProductModel.exists({ "images.publicId": publicId })) ||
+    (await CategoryModel.exists({ "image.publicId": publicId }))
+  );
 
 // Atomically takes the oldest due ticket: older than the age limit, not claimed by a product save,
 // not held by another live worker, and due for an attempt. Null when there is nothing left to do.
@@ -103,7 +109,7 @@ export const runUploadCleanup = async ({
         );
 
       try {
-        if (await isUsedByProduct(publicId)) {
+        if (await isImageInUse(publicId)) {
           const { deletedCount } = await UploadTicketModel.deleteOne(ours);
           if (deletedCount === 1) result.inUse++;
           else await giveBackClaim();

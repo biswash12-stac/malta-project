@@ -180,6 +180,20 @@ test("every list query is served by an index in sorted order", async () => {
     { category: categoryId, isActive: true },
     { category: { $nin: [new mongoose.Types.ObjectId()] }, isActive: true },
     { isFeatured: true, isActive: true },
+    // Products on offer (GET /products?onSale=true), alone and with the other public filters.
+    { isActive: true, offerPrice: { $ne: null }, $expr: { $lt: ["$offerPrice", "$price"] } },
+    {
+      category: categoryId,
+      isActive: true,
+      offerPrice: { $ne: null },
+      $expr: { $lt: ["$offerPrice", "$price"] },
+    },
+    {
+      category: { $nin: [new mongoose.Types.ObjectId()] },
+      isActive: true,
+      offerPrice: { $ne: null },
+      $expr: { $lt: ["$offerPrice", "$price"] },
+    },
     {},
     { category: categoryId },
   ];

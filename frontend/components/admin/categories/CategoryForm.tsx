@@ -1,122 +1,93 @@
-
 "use client";
 
-import { useState } from "react";
+// Category fields the backend has: name (1–100), isActive and an optional image. A Nepali category
+// name isn't stored by the backend yet (decision Q5), so this form doesn't ask for one.
+import { useState, type SubmitEvent } from "react";
 import { Save, X } from "lucide-react";
-import type { AdminCategory } from "@/lib/category-storage";
 
-export type CategoryFormValues = {
-  name: string;
-  nameNp: string;
-  isVisible: boolean;
-};
+import CategoryImageUpload from "./CategoryImageUpload";
+import type { CategoryFormValues } from "@/lib/admin-category-form";
+import type { AdminCategory, CategoryImage } from "@/types/category";
+
+export type { CategoryFormValues };
 
 type CategoryFormProps = {
   mode: "add" | "edit";
   initialData?: AdminCategory;
-  onSubmit: (values: CategoryFormValues) => void;
+  // Resolves when saved; rejects with a message to show (the backend's, e.g. a duplicate name).
+  onSubmit: (values: CategoryFormValues) => Promise<void>;
   onCancel: () => void;
 };
 
-export default function CategoryForm({
-  mode,
-  initialData,
-  onSubmit,
-  onCancel,
-}: CategoryFormProps) {
+export default function CategoryForm({ mode, initialData, onSubmit, onCancel }: CategoryFormProps) {
   const [name, setName] = useState(initialData?.name ?? "");
-  const [nameNp, setNameNp] = useState(initialData?.nameNp ?? "");
-  const [isVisible, setIsVisible] = useState(
-    initialData?.isVisible ?? true
-  );
+  const [isActive, setIsActive] = useState(initialData?.isActive ?? true);
+  const [image, setImage] = useState<CategoryImage | null>(initialData?.image ?? null);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving || uploading) return;
     setError("");
 
-    const trimmedName = name.trim();
-    const trimmedNameNp = nameNp.trim();
-
-    if (!trimmedName) {
-      setError("Please enter the English category name.");
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Please enter the category name.");
       return;
     }
 
-    if (!trimmedNameNp) {
-      setError("Please enter the Nepali category name.");
-      return;
+    setSaving(true);
+    try {
+      await onSubmit({ name: trimmed, isActive, image });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the category.");
+      setSaving(false);
     }
-
-    onSubmit({
-      name: trimmedName,
-      nameNp: trimmedNameNp,
-      isVisible,
-    });
-  }
+  };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-6 rounded-xl border border-gray-200 bg-white p-6"
-    >
+    <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border border-gray-200 bg-white p-6">
       <div>
-        <label className="mb-2 block text-sm font-semibold text-gray-700">
-          Category Name (English)
+        <label htmlFor="category-name" className="mb-2 block text-sm font-semibold text-gray-700">
+          Category Name
         </label>
-
         <input
+          id="category-name"
           type="text"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="e.g. Fruits"
-          className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-black"
+          maxLength={100}
+          className="w-full rounded-lg border border-gray-500 px-4 py-3 text-sm outline-none transition focus:border-black"
         />
+        <p className="mt-2 text-xs text-gray-600">The web address (slug) follows the name.</p>
       </div>
 
-      <div>
-        <label className="mb-2 block text-sm font-semibold text-gray-700">
-          Category Name (Nepali)
-        </label>
-
-        <input
-          type="text"
-          value={nameNp}
-          onChange={(event) => setNameNp(event.target.value)}
-          placeholder="जस्तै: फलफूल"
-          className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm outline-none transition focus:border-black"
-        />
-      </div>
+      <CategoryImageUpload image={image} onChange={setImage} onUploadingChange={setUploading} disabled={saving} />
 
       <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4">
         <div>
-          <p className="text-sm font-semibold text-gray-800">
-            Category Visibility
-          </p>
-          <p className="mt-1 text-xs text-gray-500">
-            Choose whether customers can see this category.
+          <p className="text-sm font-semibold text-gray-800">Category Visibility</p>
+          <p className="mt-1 text-xs text-gray-600">
+            Hiding a category also hides its products from the shop. Showing it again restores them.
           </p>
         </div>
-
         <button
           type="button"
           role="switch"
-          aria-checked={isVisible}
-          onClick={() => setIsVisible((previous) => !previous)}
-          className={`relative h-6 w-11 rounded-full transition ${
-            isVisible ? "bg-green-600" : "bg-gray-300"
-          }`}
+          aria-checked={isActive}
+          aria-label="Show this category in the shop"
+          onClick={() => setIsActive((previous) => !previous)}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${isActive ? "bg-green-600" : "bg-gray-300"}`}
         >
-          <span
-            className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${
-              isVisible ? "left-6" : "left-1"
-            }`}
-          />
+          <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${isActive ? "left-6" : "left-1"}`} />
         </button>
       </div>
 
       {error && (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </p>
       )}
@@ -130,13 +101,13 @@ export default function CategoryForm({
           <X size={17} />
           Cancel
         </button>
-
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-800"
+          disabled={saving || uploading}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Save size={17} />
-          {mode === "add" ? "Create Category" : "Save Changes"}
+          {saving ? "Saving..." : uploading ? "Uploading image..." : mode === "add" ? "Create Category" : "Save Changes"}
         </button>
       </div>
     </form>

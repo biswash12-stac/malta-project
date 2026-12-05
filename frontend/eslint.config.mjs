@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // A copy of generated build output from an earlier session: not source code.
+    ".next-harness-backup/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

@@ -1,8 +1,8 @@
 /**
- * Development only: inserts 100 placeholder products in 14 categories (see dev-catalog/).
+ * Development only: inserts 200 placeholder products in 14 categories (see dev-catalog/).
  * Safe to re-run: it only inserts what is missing, matched by slug, and never updates or deletes.
  * Refuses to run when NODE_ENV=production. Exits with code 1 if anything failed or the
- * database does not end up with all 100 seed products.
+ * database does not end up with all 200 seed products.
  */
 import mongoose from "mongoose";
 import { connectDB } from "../config/db.js";

@@ -28,6 +28,12 @@ export const startOfMaltaDay = (now = new Date()) => {
   return new Date(midnight + offsetAt(new Date(midnight + offsetAt(now))));
 };
 
+// The instant a Malta calendar day ("YYYY-MM-DD") begins, clock changes included (analytics ranges).
+export const maltaMidnight = (day: string) => {
+  const midnight = `${day}T00:00:00`;
+  return new Date(midnight + offsetAt(new Date(midnight + offsetAt(new Date(`${midnight}Z`)))));
+};
+
 // Runs outside the checkout transaction, so parallel orders don't all conflict on this one row.
 // A checkout that fails after this leaves a gap in the numbers, which is harmless.
 export const nextOrderNumber = async (now = new Date()) => {

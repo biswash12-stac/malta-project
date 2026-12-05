@@ -2,8 +2,12 @@ import type { Request, Response } from "express";
 import { sendSuccess } from "../../utils/api-response.js";
 import { AppError } from "../../utils/app-error.js";
 import type { PaginationQuery } from "../../utils/common.schema.js";
-import { idempotencyKeySchema, type AdminOrderQuery } from "./order.schema.js";
+import { getSalesAnalytics } from "./order.analytics.js";
+import { idempotencyKeySchema, type AdminOrderQuery, type AnalyticsQuery } from "./order.schema.js";
 import {
+  archiveOrder,
+  cancelMyOrder,
+  editMyOrder,
   getAdminOrder,
   getAdminStats,
   getMyOrder,
@@ -11,6 +15,7 @@ import {
   listMyOrders,
   markOrderPaid,
   placeOrder,
+  restoreOrder,
   setDeliveryDate,
   updateOrderStatus,
 } from "./order.service.js";
@@ -34,6 +39,14 @@ export const getMineHandler = async (req: Request<{ id: string }>, res: Response
   sendSuccess(res, { order: await getMyOrder(currentUserId(req), req.params.id) });
 };
 
+export const editMineHandler = async (req: Request<{ id: string }>, res: Response) => {
+  sendSuccess(res, { order: await editMyOrder(currentUserId(req), req.params.id, req.body) });
+};
+
+export const cancelMineHandler = async (req: Request<{ id: string }>, res: Response) => {
+  sendSuccess(res, { order: await cancelMyOrder(currentUserId(req), req.params.id) });
+};
+
 export const listAdminHandler = async (req: Request, res: Response) => {
   sendSuccess(res, await listAdminOrders(req.query as unknown as AdminOrderQuery));
 };
@@ -55,6 +68,18 @@ export const updateDeliveryDateHandler = async (req: Request<{ id: string }>, re
 
 export const updatePaymentHandler = async (req: Request<{ id: string }>, res: Response) => {
   sendSuccess(res, { order: await markOrderPaid(currentUserId(req), req.params.id) });
+};
+
+export const archiveHandler = async (req: Request<{ id: string }>, res: Response) => {
+  sendSuccess(res, { order: await archiveOrder(currentUserId(req), req.params.id) });
+};
+
+export const restoreHandler = async (req: Request<{ id: string }>, res: Response) => {
+  sendSuccess(res, { order: await restoreOrder(req.params.id) });
+};
+
+export const analyticsHandler = async (req: Request, res: Response) => {
+  sendSuccess(res, await getSalesAnalytics(req.query as unknown as AnalyticsQuery));
 };
 
 export const statsHandler = async (_req: Request, res: Response) => {

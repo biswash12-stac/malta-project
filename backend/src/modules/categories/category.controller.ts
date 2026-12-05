@@ -1,9 +1,11 @@
 import type { Request, Response } from "express";
 import { sendSuccess } from "../../utils/api-response.js";
+import { AppError } from "../../utils/app-error.js";
 import type { PaginationQuery } from "../../utils/common.schema.js";
 import {
   createCategory,
   deactivateCategory,
+  deleteCategoryPermanently,
   listActiveCategories,
   listAllCategories,
   updateCategory,
@@ -25,6 +27,12 @@ export const createHandler = async (req: Request, res: Response) => {
 
 export const updateHandler = async (req: Request<{ id: string }>, res: Response) => {
   sendSuccess(res, { category: await updateCategory(req.params.id, req.body) });
+};
+
+export const deletePermanentlyHandler = async (req: Request<{ id: string }>, res: Response) => {
+  if (!req.user) throw AppError.unauthorized();
+  await deleteCategoryPermanently(req.user.id, req.params.id, req.body.confirmName);
+  sendSuccess(res, null);
 };
 
 export const deleteHandler = async (req: Request<{ id: string }>, res: Response) => {

@@ -1,8 +1,44 @@
+/* Hallmark · v2.0.0 · redesign: full, order screens only (/orders, /orders/[id], /admin/orders details) · shape: app screen · scope: app · genre: modern-minimal · theme: brand (Malta ink #101a17, green-700 for actions and state, Arial body: the font is an open client decision) · signature: the order as one receipt sheet split by hairlines · states: loading, empty, error, not found, locked, editing */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V3 · weakest: V, an order page is a familiar object by nature; kept it familiar on purpose (earned familiarity) and spent the effort on hierarchy and the receipt rows */
+/* Palette (2026-12-01, owner's choice "spice market"): green, gray and the ink/canvas/line tokens are re-tinted here for the whole site at once, so no screen is split from the rest */
 @import "tailwindcss";
 
+/* Order-screen tokens (Hallmark redesign, 2026-11-22): the brand ink and the page canvas the store
+   already uses as literals, plus one hairline. Tailwind turns them into bg-ink, text-ink, bg-canvas,
+   border-line and so on. */
+@theme {
+  --color-ink: #1f1a14;
+  --color-canvas: #fbf7ef;
+  --color-line: #e6dcc8;
+
+  /* Site palette ("spice market", chosen by the owner on 2026-12-01): deep brand green for actions
+     and state, warm greys, cream canvas. Redefining Tailwind's own green and gray scales re-tints
+     every page at once (green-700 alone is used about 110 times). Text greys keep AA contrast on
+     white and on the cream canvas (gray-500 about 5:1, gray-600 about 7:1). Turmeric (#f2a900),
+     chilli (#b5462e) and the warm photo tint (#f3ede1) are used as literals where needed. */
+  --color-green-600: #00873f;
+  --color-green-700: #00753e;
+  --color-green-800: #005c30;
+  --color-green-900: #0e3b26;
+
+  --color-gray-50: #faf6ee;
+  --color-gray-100: #f3ede1;
+  --color-gray-200: #e6dcc8;
+  --color-gray-300: #d4c6ac;
+  --color-gray-400: #a3937a;
+  --color-gray-500: #72644e;
+  --color-gray-600: #5b4f3f;
+  --color-gray-700: #463c2f;
+  --color-gray-800: #31291f;
+  --color-gray-900: #1f1a14;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fbf7ef;
+  --foreground: #1f1a14;
+  /* The site is designed for light surfaces only. Without this, a computer in dark mode could
+     darken form controls and scrollbars around the hard-coded white cards. */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -12,12 +48,8 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* No dark theme: the old prefers-color-scheme block turned body text near-white while the cards
+   stay white, leaving text without its own colour invisible on dark-mode computers. */
 
 body {
   background: var(--background);
@@ -28,7 +60,8 @@ body {
 
 .settings-input {
   width: 100%;
-  border: 1px solid #e5e7eb;
+  /* Field boundaries need 3:1 against the page (WCAG 1.4.11); gray-500 is about 4.8:1 on white. */
+  border: 1px solid var(--color-gray-500, #6a7282);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 14px;
@@ -37,12 +70,12 @@ body {
 }
 
 .settings-input:focus {
-  border-color: #15803d;
+  border-color: var(--color-green-700, #008236);
 }
 
 .checkout-input {
   width: 100%;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-500, #6a7282);
   border-radius: 9px;
   padding: 11px 13px;
   font-size: 14px;
@@ -52,7 +85,7 @@ body {
 }
 
 .checkout-input:focus {
-  border-color: #279d5e;
+  border-color: var(--color-green-700, #008236);
 }
 
 
@@ -284,3 +317,22 @@ body {
 
 
 
+
+/* Keyboard focus: one visible ring in the deep brand green (green-700: about 5:1 on white, 4:1 on
+   the black header and 3.5:1 on the dark sidebar) on every interactive element. In the base
+   layer, so components with their own focus styles (and Tailwind utilities) still win, and mouse
+   clicks don't show it (:focus-visible). */
+@layer base {
+  :where(a[href], button, [role="button"], summary, select, input[type="checkbox"], input[type="radio"], [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--color-green-700, #008236);
+    outline-offset: 2px;
+  }
+
+  /* Placeholders: Tailwind's default is the text colour at 50%, which drops below 3:1. gray-500 is
+     about 4.8:1 on white; a placeholder: utility still overrides it. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-500, #6a7282);
+    opacity: 1;
+  }
+}

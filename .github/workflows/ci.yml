@@ -61,5 +61,12 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
+      # API client tests (Node 22 runs the .ts files directly; no extra packages).
+      - name: Unit tests
+        run: npm test
+      # A production build requires the shop's public address (lib/site.ts). CI only checks that the
+      # site builds, so it uses a reserved example domain; deployments set the real one.
       - name: Build
         run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://hamalbazar.example

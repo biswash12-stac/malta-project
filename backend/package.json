@@ -10,6 +10,11 @@
     "cleanup:uploads": "tsx src/scripts/cleanup-uploads.ts",
     "seed:dev": "tsx src/scripts/seed-dev-catalog.ts",
     "dev": "tsx watch src/server.ts",
+    "db:local": "tsx src/scripts/local-mongo.ts",
+    "dev:local": "tsx watch --env-file=.env.development.local src/server.ts",
+    "seed:local": "tsx --env-file=.env.development.local src/scripts/seed-dev-catalog.ts",
+    "seed:local-admin": "tsx --env-file=.env.development.local src/scripts/seed-admin.ts",
+    "backup:local": "tsx --env-file=.env.development.local src/scripts/backup-local-db.ts",
     "build": "tsc",
     "start": "node dist/server.js"
   },

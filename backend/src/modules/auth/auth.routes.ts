@@ -9,6 +9,7 @@ import {
 } from "../../middlewares/rate-limit.middleware.js";
 import { validateRequest } from "../../middlewares/validate.middleware.js";
 import {
+  changePasswordHandler,
   disableTwoFactorHandler,
   enableTwoFactorHandler,
   forgotPasswordHandler,
@@ -20,16 +21,19 @@ import {
   registerHandler,
   requestDisableTwoFactorHandler,
   resetPasswordHandler,
+  updateMeHandler,
   validateTwoFactorHandler,
   verifyTwoFactorHandler,
 } from "./auth.controller.js";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   googleLoginSchema,
   loginSchema,
   registerSchema,
   resetPasswordSchema,
   twoFactorCodeSchema,
+  updateProfileSchema,
 } from "./auth.schema.js";
 
 export const authRoutes = Router();
@@ -56,6 +60,22 @@ authRoutes.post(
 authRoutes.post("/refresh", refreshRateLimit, refreshHandler);
 authRoutes.post("/logout", logoutHandler);
 authRoutes.get("/me", requireAuth, meHandler);
+// The signed-in user's own name; the user is taken from the session only.
+authRoutes.patch(
+  "/me",
+  requireAuth,
+  validateRequest({ body: updateProfileSchema }),
+  updateMeHandler
+);
+
+// The signed-in user's own password; rate-limited like login, as it checks a password.
+authRoutes.post(
+  "/change-password",
+  authRateLimit,
+  requireAuth,
+  validateRequest({ body: changePasswordSchema }),
+  changePasswordHandler
+);
 
 authRoutes.post(
   "/forgot-password",

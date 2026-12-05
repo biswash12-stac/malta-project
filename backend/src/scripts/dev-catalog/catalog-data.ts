@@ -1,4 +1,7 @@
-// Development seed catalogue: 100 placeholder products in 14 categories. Not real inventory.
+import { EXTRA_DEV_PRODUCTS } from "./catalog-data-extra.js";
+import { ALCOHOL_NOTE, CAFFEINE_NOTE } from "./catalog-notes.js";
+
+// Development seed catalogue: 200 placeholder products in 14 categories. Not real inventory.
 // Generic product names only (no brands), prices in euro cents, no images and no ratings.
 // The Nepali names are working translations and should be checked by a native speaker.
 
@@ -15,12 +18,9 @@ export type SeedProduct = {
 
 export type SeedCategory = { name: string; products: SeedProduct[] };
 
-const ALCOHOL_NOTE =
-  "Alcoholic drink. Age-restricted: the age-verification process must be confirmed under Maltese law before this product is sold.";
-const CAFFEINE_NOTE =
-  "High caffeine content. Not recommended for children or pregnant or breast-feeding women.";
-
-export const DEV_CATALOG: SeedCategory[] = [
+// The first 100 products, seeded since 2026-11-15. Kept unchanged so databases seeded from them keep
+// their products; the 2026-11-22 additions are in catalog-data-extra.ts.
+export const ORIGINAL_DEV_CATALOG: SeedCategory[] = [
   {
     name: "Kitchen & Dining",
     products: [
@@ -909,3 +909,9 @@ export const DEV_CATALOG: SeedCategory[] = [
     ],
   },
 ];
+
+// The full seed catalogue: the original products first, then the additions for the same category.
+export const DEV_CATALOG: SeedCategory[] = ORIGINAL_DEV_CATALOG.map(({ name, products }) => ({
+  name,
+  products: [...products, ...(EXTRA_DEV_PRODUCTS[name] ?? [])],
+}));

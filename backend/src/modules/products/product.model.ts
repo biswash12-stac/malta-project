@@ -28,6 +28,14 @@ export type Product = {
   shopRating: number | null; // the shop's own 1-5 rating, not customer reviews
   isFeatured: boolean;
   isActive: boolean;
+  // Purchase cost per unit (integer cents), admin-only; null when unknown. Snapshotted on order lines
+  // at checkout for gross profit. Never in public responses.
+  costPrice: number | null;
+  sku?: string; // optional shop identifier, upper-case; absent when the product has none
+  // Archive (soft delete): set when an admin archives the product, null otherwise. Archived
+  // products are also isActive: false, so every shop query already skips them.
+  deletedAt: Date | null;
+  deletedBy: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -74,6 +82,11 @@ const productSchema = new Schema<Product>(
     },
     isFeatured: { type: Boolean, default: false, required: true },
     isActive: { type: Boolean, default: true, required: true },
+    costPrice: { type: Number, default: null, ...nonNegativeInteger("Purchase cost") },
+    // No default: a product without a SKU simply has no sku field (the unique index skips it).
+    sku: { type: String, trim: true, uppercase: true },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
   },
   { timestamps: true }
 );
@@ -107,5 +120,14 @@ productSchema.index(
 
 // Image lookups: is this file used by any product? (upload checks, cleanup, replaced-image deletes)
 productSchema.index({ "images.publicId": 1 });
+
+// One product per SKU. Partial, so the many products without a SKU don't collide with each other;
+// it also serves the admin's exact-SKU search (queried with $type: "string", or the partial index isn't
+// used: product.service.ts → exactSkuFilter). Built automatically in development; in production by
+// src/scripts/db-indexes.ts (architecture.md §8).
+productSchema.index(
+  { sku: 1 },
+  { name: "sku_unique", unique: true, partialFilterExpression: { sku: { $type: "string" } } }
+);
 
 export const ProductModel = model<Product>("Product", productSchema);
