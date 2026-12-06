@@ -84,7 +84,9 @@ export const env = cleanEnv(process.env, {
   ORDER_NOTIFY_EMAIL: optionalEmail({ devDefault: "" }),
 
   // From Google Cloud Console. Not a secret: the frontend's sign-in button uses it too.
-  GOOGLE_CLIENT_ID: str({ devDefault: "" }),
+  // Optional everywhere: when empty, Google sign-in is off (503 GOOGLE_NOT_CONFIGURED) and the rest
+  // of the API still runs.
+  GOOGLE_CLIENT_ID: str({ default: "" }),
 
   // Product images. The API secret only ever signs requests on this server.
   CLOUDINARY_CLOUD_NAME: str({ devDefault: "" }),
