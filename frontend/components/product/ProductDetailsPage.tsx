@@ -177,8 +177,10 @@ function ProductDetails({ slug, initial }: { slug: string; initial?: InitialData
   const isWishlisted = wishlist.some((item) => item.id === product._id);
   const maxQuantity = Math.max(0, Math.min(product.stock, MAX_ITEM_QUANTITY));
   const outOfStock = maxQuantity < 1;
-  const discount =
-    product.offerPrice !== null ? Math.round(((product.price - product.offerPrice) / product.price) * 100) : 0;
+const discount =
+  product.offerPrice !== null && product.price > 0
+    ? Math.round((1 - product.offerPrice / product.price) * 100)
+    : 0;
 
   const handleAddToCart = () => {
     if (outOfStock) return;

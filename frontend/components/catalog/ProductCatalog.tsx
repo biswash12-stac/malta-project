@@ -479,11 +479,11 @@ export default function ProductCatalog({ initial }: { initial?: CatalogInitial }
                           <Heart size={17} fill={isWishlisted ? "currentColor" : "none"} />
                         </button>
 
-                        {product.offerPrice !== null && !outOfStock && (
-                          <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F2A900] px-2.5 py-1 text-[11px] font-bold text-[#1F1A14]">
-                            −{Math.round((1 - product.offerPrice / product.price) * 100)}%
-                          </span>
-                        )}
+  {product.offerPrice !== null && product.price > 0 && product.offerPrice > 0 && product.offerPrice < product.price && !outOfStock && (
+  <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F2A900] px-2.5 py-1 text-[11px] font-bold text-[#1F1A14]">
+    −{Math.round((1 - (product.offerPrice / product.price)) * 100)}%
+  </span>
+)}
 
                         {outOfStock && (
                           <span className="absolute left-2.5 top-2.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-700 shadow-sm">
