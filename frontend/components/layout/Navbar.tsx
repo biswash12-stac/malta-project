@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -8,6 +7,8 @@ import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 import ProductImage from "@/components/ui/ProductImage";
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
+
 import {
   Search,
   Heart,
@@ -41,6 +42,10 @@ const navLinks = [
   { name: "My Orders", href: "/orders" },
 ];
 
+// Shared look for the round icon buttons (wishlist, cart, search, menu).
+const iconButton =
+  "inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-800 transition-colors hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600";
+
 function NavbarContent() {
   const pathname = usePathname();
   const router = useRouter();
@@ -55,7 +60,16 @@ function NavbarContent() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Phones: the header links are hidden below md, so a menu button opens the same links in a panel.
+  // Adds a soft shadow once the page is scrolled, so the sticky header separates from the content.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Phones: the header links are hidden below lg, so a menu button opens the same links in a panel.
   const [menuOpen, setMenuOpen] = useState(false);
   // Any route change closes it (logo, cart, account, back button), not just its own links:
   // adjusting state while rendering, as React recommends instead of an effect.
@@ -89,19 +103,16 @@ function NavbarContent() {
     };
   }, [menuOpen]);
 
-  
   const navbarRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLAnchorElement>(null);
   const navLinkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const iconRefs = useRef<(HTMLDivElement | null)[]>([]);
   const searchDropdownRef = useRef<HTMLDivElement>(null);
 
-  
   const searchRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
 
-  
   useGSAP(
     () => {
       const navbar = navbarRef.current;
@@ -123,14 +134,12 @@ function NavbarContent() {
         },
       });
 
-     
       timeline.from(navbar, {
         y: -35,
         opacity: 0,
         duration: 0.8,
       });
 
-     
       timeline.from(
         logo,
         {
@@ -142,7 +151,6 @@ function NavbarContent() {
         "-=0.4"
       );
 
-      
       timeline.from(
         links,
         {
@@ -154,7 +162,6 @@ function NavbarContent() {
         "-=0.35"
       );
 
-      
       timeline.from(
         icons,
         {
@@ -167,21 +174,6 @@ function NavbarContent() {
         "-=0.35"
       );
 
-      
-      const logoAccent = logo.querySelector(".logo-accent");
-
-      if (logoAccent) {
-        timeline.from(
-          logoAccent,
-          {
-            scale: 0,
-            transformOrigin: "left center",
-            duration: 0.4,
-          },
-          "-=0.3"
-        );
-      }
-
       return () => {
         timeline.kill();
       };
@@ -189,7 +181,6 @@ function NavbarContent() {
     { scope: navbarRef }
   );
 
- 
   useGSAP(
     () => {
       const dropdown = searchDropdownRef.current;
@@ -220,7 +211,6 @@ function NavbarContent() {
     }
   );
 
-  
   // Live search through GET /products?q= (English and Nepali names, description), after a short pause.
   // Results are kept with the query that produced them (lib/search.ts): results from an older query
   // are never shown or opened by Enter.
@@ -271,7 +261,6 @@ function NavbarContent() {
             ? "No products found."
             : `${filteredProducts.length} suggestion${filteredProducts.length === 1 ? "" : "s"}. Use the up and down arrows to choose.`;
 
- 
   useEffect(() => {
     if (!searchOpen) return;
 
@@ -302,7 +291,6 @@ function NavbarContent() {
     };
   }, [searchOpen]);
 
- 
   useEffect(() => {
     if (searchOpen) {
       inputRef.current?.focus();
@@ -336,21 +324,32 @@ function NavbarContent() {
   return (
     <header
       ref={navbarRef}
-      className="relative z-50 w-full border-b border-[#222] bg-black text-white"
+      className={`sticky top-0 z-50 w-full border-b text-slate-900 backdrop-blur-md transition-shadow duration-300 supports-[backdrop-filter]:bg-white/80 ${
+        scrolled
+          ? "border-slate-200 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.18)]"
+          : "border-slate-200/70"
+      }`}
     >
-      <nav className="relative flex h-[86px] items-center justify-between px-4 sm:px-6 md:px-10">
-
-
+      <nav className="relative mx-auto flex h-19 max-w-[1600px] items-center justify-between px-4 sm:px-6 md:px-10">
         <Link
           ref={logoRef}
           href="/"
-          className="mr-4 shrink-0 text-2xl font-bold tracking-tight"
+          aria-label={`${SITE_NAME} home`}
+          className="mr-4 flex shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
         >
-          {SITE_NAME}<span className="logo-accent text-[#35C477]">.</span>
+         <div className="flex h-16 w-32 items-center sm:w-44">
+  <Image
+    src="/hamalBazarlogo.png"
+    alt={SITE_NAME}
+    width={200}
+    height={106}
+    className="h-full w-full object-contain object-left"
+    priority
+  />
+</div>
         </Link>
 
-      
-        <div className="hidden min-w-0 flex-1 items-center justify-center gap-5 px-4 lg:flex xl:gap-7">
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 px-4 lg:flex xl:gap-2">
           {navLinks.map((link, index) => {
             const isActive =
               pathname === link.href ||
@@ -363,16 +362,17 @@ function NavbarContent() {
                   navLinkRefs.current[index] = element;
                 }}
                 href={link.href}
-                className={`navbar-link relative whitespace-nowrap text-lg font-medium transition-colors duration-300 xl:text-xl ${
+                aria-current={isActive ? "page" : undefined}
+                className={`relative whitespace-nowrap rounded-full px-4 py-2 text-base font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 xl:px-5 ${
                   isActive
-                    ? "text-[#35C477]"
-                    : "text-white hover:text-[#35C477]"
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "text-slate-800 hover:bg-slate-100 hover:text-emerald-800"
                 }`}
               >
                 {link.name}
                 <span
-                  className={`navbar-underline absolute -bottom-2 left-0 h-[2px] w-full origin-left bg-[#35C477] ${
-                    isActive ? "scale-x-100" : "scale-x-0"
+                  className={`absolute -bottom-0.5 left-1/2 h-[3px] -translate-x-1/2 rounded-full bg-[#35C477] transition-all duration-300 ${
+                    isActive ? "w-6 opacity-100" : "w-0 opacity-0"
                   }`}
                 />
               </Link>
@@ -380,14 +380,8 @@ function NavbarContent() {
           })}
         </div>
 
-      
-        <div className="flex items-center gap-4 sm:gap-5">
-
-
-          <div
-            ref={searchRef}
-            className="relative"
-          >
+        <div className="flex items-center gap-1 sm:gap-2">
+          <div ref={searchRef} className="relative">
             <div
               ref={(element) => {
                 iconRefs.current[0] = element;
@@ -402,34 +396,26 @@ function NavbarContent() {
                   setMenuOpen(false);
                   setSearchOpen((previous) => !previous);
                 }}
-                className={`transition-colors hover:text-[#35C477] ${
-                  searchOpen ? "text-[#35C477]" : "text-white"
+                className={`${iconButton} ${
+                  searchOpen ? "bg-emerald-50 text-emerald-700" : ""
                 }`}
               >
-                {searchOpen ? (
-                  <X size={25} />
-                ) : (
-                  <Search size={25} />
-                )}
+                {searchOpen ? <X size={22} /> : <Search size={22} />}
               </button>
             </div>
 
-            
             {searchOpen && (
               <div
                 ref={searchDropdownRef}
                 // Phones: full width under the header (the icon isn't at the screen edge). Larger screens:
                 // a panel under the icon.
-                className="fixed inset-x-4 top-[98px] z-[100] overflow-hidden rounded-xl border border-gray-200 bg-white text-black shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+24px)] sm:w-[min(90vw,420px)]"
+                className="fixed inset-x-4 top-[88px] z-[100] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+16px)] sm:w-[min(90vw,440px)]"
               >
                 <form
                   onSubmit={handleSearchSubmit}
-                  className="flex items-center gap-3 border-b border-gray-200 px-4 py-4"
+                  className="flex items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3.5"
                 >
-                  <Search
-                    size={21}
-                    className="shrink-0 text-gray-600"
-                  />
+                  <Search size={20} className="shrink-0 text-slate-600" />
 
                   <input
                     ref={inputRef}
@@ -455,7 +441,7 @@ function NavbarContent() {
                       setActiveIndex((current) => moveActive(current, filteredProducts.length, event.key));
                     }}
                     placeholder="Search products in English or Nepali..."
-                    className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-500"
+                    className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-500"
                   />
 
                   {searchQuery && (
@@ -467,28 +453,23 @@ function NavbarContent() {
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear search"
-                      className="text-gray-600 hover:text-black"
+                      className="rounded-full p-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                     >
                       <X size={18} />
                     </button>
                   )}
                 </form>
 
-              
                 <div className="max-h-[420px] overflow-y-auto p-3">
-
                   {!searchQuery.trim() && (
                     <div className="py-8 text-center">
-                      <Search
-                        size={30}
-                        className="mx-auto mb-3 text-gray-300"
-                      />
+                      <Search size={30} className="mx-auto mb-3 text-slate-300" />
 
-                      <p className="text-sm font-medium text-gray-700">
+                      <p className="text-sm font-semibold text-slate-800">
                         Search for your favorite products
                       </p>
 
-                      <p className="mt-1 text-xs text-gray-600">
+                      <p className="mt-1 text-xs text-slate-600">
                         Try Apple, Milk, स्याउ or दूध
                       </p>
                     </div>
@@ -500,84 +481,80 @@ function NavbarContent() {
                   </p>
 
                   {searchQuery.trim() && !showSuggestions && (
-                    <p className="py-8 text-center text-sm text-gray-600">
+                    <p className="py-8 text-center text-sm text-slate-600">
                       Keep typing for suggestions, or press Enter to search.
                     </p>
                   )}
 
-                  {showSuggestions &&
-                    filteredProducts.length > 0 && (
-                      <>
-                        <p
-                          id="navbar-search-heading"
-                          className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-gray-600"
-                        >
-                          Suggestions ({filteredProducts.length})
-                        </p>
+                  {showSuggestions && filteredProducts.length > 0 && (
+                    <>
+                      <p
+                        id="navbar-search-heading"
+                        className="mb-2 px-2 text-xs font-bold uppercase tracking-wider text-slate-600"
+                      >
+                        Suggestions ({filteredProducts.length})
+                      </p>
 
-                        <div
-                          id="navbar-search-results"
-                          role="listbox"
-                          aria-labelledby="navbar-search-heading"
-                          className="space-y-1"
-                        >
-                          {filteredProducts.map((product, index) => (
-                            <Link
-                              key={product._id}
-                              id={optionId(index)}
-                              role="option"
-                              aria-selected={index === activeIndex}
-                              tabIndex={-1}
-                              href={`/products/${product.slug}`}
-                              onClick={closeSearch}
-                              onMouseEnter={() => setActiveIndex(index)}
-                              className={`flex items-center gap-3 rounded-lg p-2 transition hover:bg-gray-100 ${
-                                index === activeIndex ? "bg-gray-100 ring-2 ring-inset ring-green-700" : ""
-                              }`}
-                            >
-                              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                                {product.images[0]?.url ? (
-                                  <ProductImage
-                                    src={product.images[0].url}
-                                    alt={product.nameEn}
-                                    sizes="56px"
-                                    className="object-cover"
-                                  />
-                                ) : (
-                                  <div className="flex h-full items-center justify-center text-xs text-gray-600">
-                                    No image
-                                  </div>
-                                )}
-                              </div>
+                      <div
+                        id="navbar-search-results"
+                        role="listbox"
+                        aria-labelledby="navbar-search-heading"
+                        className="space-y-1"
+                      >
+                        {filteredProducts.map((product, index) => (
+                          <Link
+                            key={product._id}
+                            id={optionId(index)}
+                            role="option"
+                            aria-selected={index === activeIndex}
+                            tabIndex={-1}
+                            href={`/products/${product.slug}`}
+                            onClick={closeSearch}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            className={`flex items-center gap-3 rounded-xl p-2 transition hover:bg-emerald-50 ${
+                              index === activeIndex ? "bg-emerald-50 ring-2 ring-inset ring-emerald-600" : ""
+                            }`}
+                          >
+                            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                              {product.images[0]?.url ? (
+                                <ProductImage
+                                  src={product.images[0].url}
+                                  alt={product.nameEn}
+                                  sizes="56px"
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full items-center justify-center text-xs text-slate-600">
+                                  No image
+                                </div>
+                              )}
+                            </div>
 
-                              <div className="min-w-0 flex-1">
-                                <h4 className="truncate text-sm font-semibold text-gray-900">
-                                  {product.nameEn}
-                                </h4>
+                            <div className="min-w-0 flex-1">
+                              <h4 className="truncate text-sm font-semibold text-slate-900">
+                                {product.nameEn}
+                              </h4>
 
-                                {product.nameNp && (
-                                  <p className="mt-0.5 text-xs text-gray-600">
-                                    {product.nameNp}
-                                  </p>
-                                )}
-
-                                <p className="mt-1 text-sm font-bold text-green-700">
-                                  {formatPrice(product.offerPrice ?? product.price)}
+                              {product.nameNp && (
+                                <p className="mt-0.5 text-xs text-slate-600">
+                                  {product.nameNp}
                                 </p>
-                              </div>
+                              )}
 
-                              <ArrowRight
-                                size={17}
-                                className="shrink-0 text-gray-600"
-                              />
-                            </Link>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                              <p className="mt-1 text-sm font-bold text-emerald-800">
+                                {formatPrice(product.offerPrice ?? product.price)}
+                              </p>
+                            </div>
+
+                            <ArrowRight size={17} className="shrink-0 text-slate-500" />
+                          </Link>
+                        ))}
+                      </div>
+                    </>
+                  )}
 
                   {showSuggestions && !searchSettled && (
-                    <p className="py-8 text-center text-sm text-gray-600" aria-hidden="true">
+                    <p className="py-8 text-center text-sm text-slate-600" aria-hidden="true">
                       Searching…
                     </p>
                   )}
@@ -585,7 +562,7 @@ function NavbarContent() {
                   {showSuggestions && searchSettled && searchFailed && (
                     <div className="py-8 text-center">
                       <p className="text-sm font-semibold text-red-700">Suggestions couldn&apos;t load</p>
-                      <p className="mt-1 text-xs text-gray-600">
+                      <p className="mt-1 text-xs text-slate-600">
                         Check your connection, or press Enter to see all results.
                       </p>
                     </div>
@@ -596,30 +573,24 @@ function NavbarContent() {
                     !searchFailed &&
                     filteredProducts.length === 0 && (
                       <div className="py-8 text-center">
-                        <Search
-                          size={30}
-                          className="mx-auto mb-3 text-gray-300"
-                        />
+                        <Search size={30} className="mx-auto mb-3 text-slate-300" />
 
-                        <p className="text-sm font-semibold text-gray-800">
+                        <p className="text-sm font-semibold text-slate-800">
                           No products found
                         </p>
 
-                        <p className="mt-1 text-xs text-gray-600">
+                        <p className="mt-1 text-xs text-slate-600">
                           Try the start of a product name, in English or Nepali.
                         </p>
                       </div>
                     )}
                 </div>
 
-               
                 {searchQuery.trim() && (
                   <Link
-                    href={`/products?search=${encodeURIComponent(
-                      searchQuery.trim()
-                    )}`}
+                    href={`/products?search=${encodeURIComponent(searchQuery.trim())}`}
                     onClick={closeSearch}
-                    className="flex items-center justify-center gap-2 border-t border-gray-200 px-4 py-3 text-sm font-semibold text-green-700 transition hover:bg-gray-50"
+                    className="flex items-center justify-center gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
                   >
                     See all results
                     <ArrowRight size={16} />
@@ -629,22 +600,16 @@ function NavbarContent() {
             )}
           </div>
 
-         
           <div
             ref={(element) => {
               iconRefs.current[1] = element;
             }}
           >
-            <Link
-              href="/wishlist"
-              aria-label="Wishlist"
-              className="navbar-icon inline-flex transition-colors hover:text-[#35C477]"
-            >
-              <Heart size={25} />
+            <Link href="/wishlist" aria-label="Wishlist" className={iconButton}>
+              <Heart size={22} />
             </Link>
           </div>
 
-         
           <div
             ref={(element) => {
               iconRefs.current[2] = element;
@@ -653,35 +618,35 @@ function NavbarContent() {
             <Link
               href="/cart"
               aria-label={`Shopping cart with ${cartCount} items`}
-              className="navbar-icon relative inline-flex items-center justify-center transition-colors hover:text-[#35C477]"
+              className={`${iconButton} relative`}
             >
-              <ShoppingCart size={23} />
+              <ShoppingCart size={22} />
 
               {cartCount > 0 && (
-                <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1 text-[10px] font-bold text-white ring-2 ring-black">
+                <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white ring-2 ring-white">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
             </Link>
           </div>
 
-          
           <div
             ref={(element) => {
               iconRefs.current[3] = element;
             }}
+            className="ml-1"
           >
             {isLoading ? (
-              <div className="h-10 w-20 animate-pulse rounded-lg bg-gray-800" />
+              <div className="h-10 w-24 animate-pulse rounded-full bg-slate-200" />
             ) : user ? (
               <AccountMenu user={user} />
             ) : (
               <Link
                 href="/login"
                 aria-label="Login"
-                className="navbar-icon flex items-center gap-2 rounded-lg bg-[#35C477] px-4 py-2 text-sm font-semibold text-black transition hover:bg-green-700 hover:text-white"
+                className="flex items-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
               >
-                <UserRound size={19} />
+                <UserRound size={18} />
                 <span>Login</span>
               </Link>
             )}
@@ -697,16 +662,20 @@ function NavbarContent() {
               setSearchOpen(false);
               setMenuOpen((open) => !open);
             }}
-            className={`transition-colors hover:text-[#35C477] lg:hidden ${menuOpen ? "text-[#35C477]" : "text-white"}`}
+            className={`${iconButton} lg:hidden ${menuOpen ? "bg-emerald-50 text-emerald-700" : ""}`}
           >
-            {menuOpen ? <X size={26} /> : <Menu size={26} />}
+            {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
         </div>
       </nav>
 
       {menuOpen && (
-        <div ref={menuPanelRef} id="mobile-menu" className="border-t border-[#222] bg-black px-4 pb-5 pt-2 sm:px-6 lg:hidden">
-          <ul>
+        <div
+          ref={menuPanelRef}
+          id="mobile-menu"
+          className="border-t border-slate-200 bg-white px-4 pb-5 pt-3 shadow-lg sm:px-6 lg:hidden"
+        >
+          <ul className="space-y-1">
             {navLinks.map((link) => {
               const isActive =
                 pathname === link.href ||
@@ -717,11 +686,14 @@ function NavbarContent() {
                     href={link.href}
                     onClick={() => setMenuOpen(false)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`block border-b border-[#222] py-3.5 text-lg font-medium transition-colors ${
-                      isActive ? "text-[#35C477]" : "text-white hover:text-[#35C477]"
+                    className={`flex items-center justify-between rounded-xl px-4 py-3.5 text-base font-semibold transition-colors ${
+                      isActive
+                        ? "bg-emerald-50 text-emerald-800"
+                        : "text-slate-800 hover:bg-slate-100"
                     }`}
                   >
                     {link.name}
+                    <ArrowRight size={16} className={isActive ? "text-emerald-700" : "text-slate-400"} />
                   </Link>
                 </li>
               );
@@ -738,7 +710,7 @@ export default function Navbar() {
   return (
     <Suspense
       fallback={
-        <header className="h-[86px] w-full border-b border-[#222] bg-black" />
+        <header className="sticky top-0 z-50 h-[76px] w-full border-b border-slate-200 bg-white" />
       }
     >
       <NavbarContent />
