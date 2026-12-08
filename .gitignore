@@ -13,3 +13,45 @@ graphify-out/
 
 # Local seed data (client files; never commit)
 /seed data/
+# ─── Backend scratch scripts, DB dumps, tooling config ───
+backend/node_modules/
+frontend/node_modules/
+
+.vscode/
+.claude/
+.archify/
+.hallmark/
+
+*.dump
+*.bak
+backend/backup-*.json
+backend/backup-db.js
+
+backend/Fix*.js
+backend/fix-*.js
+backend/check-*.js
+backend/clean-*.js
+backend/cleah-*.js
+backend/convet*.js
+backend/debug*.js
+backend/extriminate.js
+backend/final*.js
+backend/finial-*.js
+backend/find-*.js
+backend/move*.js
+backend/nuke-*.js
+backend/perfect-*.js
+backend/perfect-seed.js
+backend/reseed*.js
+backend/reset-*.js
+backend/restore-*.js
+backend/seed*.js
+backend/total-*.js
+backend/ultimate-*.js
+backend/update-*.js
+backend/upload*.js
+backend/wipe-*.js
+
+*.ai
+
+backend/bathroomimage.js
