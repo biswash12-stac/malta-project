@@ -27,8 +27,10 @@ import "../modules/users/user.model.js";
 import "../modules/auth/refresh-session.model.js";
 import "../modules/categories/category.model.js";
 import "../modules/products/product.model.js";
+import "../modules/products/stock-adjustment.model.js";
 import "../modules/orders/order.model.js";
 import "../modules/orders/idempotency-key.model.js";
+import "../modules/notifications/notification.model.js";
 import "../modules/uploads/upload-ticket.model.js";
 
 const run = async () => {

@@ -27,20 +27,20 @@ const productFields = {
     .min(1)
     .max(150)
     .refine((value) => slugify(value) !== "", "Must contain a letter or number"),
-  nameNp: z.string().trim().min(1).max(150),
+
+  nameNp: z.string().trim().max(150).optional().default("").transform((value) => value || ""),
+
   price: priceInCents,
   unit: z.string().trim().min(1).max(50),
   stock: z.number().int().nonnegative(),
   category: objectIdSchema,
   description: z.string().trim().max(5000).optional(),
   offerPrice: priceInCents.nullable().optional(),
-  // Admin-only purchase cost per unit, in cents; null clears it (unknown, never zero).
   costPrice: priceInCents.nullable().optional(),
   images: z.array(productImageSchema).max(10).optional(),
   shopRating: z.number().min(1).max(5).nullable().optional(),
   isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),
-  // null clears it (on edit); a product without a SKU is valid.
   sku: sku.nullable().optional(),
 };
 
@@ -67,11 +67,12 @@ export const createProductSchema = z
 export const updateProductSchema = z
   .strictObject({
     ...productFields,
+    nameNp: z.string().trim().max(150).optional(),
     expectedStock: z.number().int().nonnegative(),
-    // Optional note for the stock history (GET /admin/products/:id/stock-history), e.g. "Delivery".
+    // Optional note for stock history.
     stockReason: z.string().trim().min(1).max(200),
   })
-  .partial()
+  .partial() // <--- .partial() must come BEFORE .refine()
   .refine(offerIsBelowPrice, offerPriceError)
   .refine((body) => body.stock === undefined || body.expectedStock !== undefined, {
     message:

@@ -59,7 +59,8 @@ const productImageSchema = new Schema<ProductImage>(
 const productSchema = new Schema<Product>(
   {
     nameEn: { type: String, required: true, trim: true },
-    nameNp: { type: String, required: true, trim: true },
+    // nameNp: { type: String, required: true, trim: true },
+    nameNp: { type: String, required: false, default: "", trim: true, maxlength: 150 },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     description: { type: String, trim: true, default: "" },
     price: { type: Number, required: true, ...nonNegativeInteger("Price") },
