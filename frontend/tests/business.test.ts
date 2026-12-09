@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { BUSINESS, contactLines, orToBeAdded, type BusinessDetails } from "../lib/business.ts";
 
-const empty: BusinessDetails = { name: "", address: "", email: "", phone: "", registrationNumber: "", vatNumber: "" };
+const empty: BusinessDetails = { name: "", address: "", email: "", phone: "", vatNumber: "" };
 
 test("business details start empty: nothing is invented", () => {
   assert.deepEqual(Object.values(BUSINESS).filter((v) => v !== ""), []);
