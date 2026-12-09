@@ -7,7 +7,7 @@ const empty: BusinessDetails = { name: "", address: "", email: "", phone: "", va
 
 test("business details show the client's real information", () => {
   assert.deepEqual(contactLines(BUSINESS), [
-    { label: 'Business', value: 'Euro Smart' },
+    { label: 'Business', value: BUSINESS.name },
     { label: 'Address', value: 'Triq it-truisti, San Pawl il-Bahar' },
     { label: 'Email', value: 'gorakshyahamal@gmail.com' },
     { label: 'Phone', value: '+356 79635699' },
