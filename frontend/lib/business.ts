@@ -8,17 +8,17 @@ export type BusinessDetails = {
   address: string;
   email: string;
   phone: string;
-  registrationNumber: string;
+  // registrationNumber: string;
   vatNumber: string;
 };
 
 export const BUSINESS: BusinessDetails = {
-  name: "",
-  address: "",
-  email: "",
-  phone: "",
-  registrationNumber: "",
-  vatNumber: "",
+  name: "Euro Smart",
+  address: "Triq it-truisti, San Pawl il-Bahar",
+  email: "gorakshyahamal@gmail.com",
+  phone: "+356 79635699",
+  // registrationNumber: "",
+  vatNumber: "MT18570125",
 };
 
 const LABELS: [keyof BusinessDetails, string][] = [
@@ -26,7 +26,7 @@ const LABELS: [keyof BusinessDetails, string][] = [
   ["address", "Address"],
   ["email", "Email"],
   ["phone", "Phone"],
-  ["registrationNumber", "Company registration"],
+  // ["registrationNumber", "Company registration"],
   ["vatNumber", "VAT number"],
 ];
 

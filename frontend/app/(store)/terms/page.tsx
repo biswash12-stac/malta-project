@@ -22,7 +22,7 @@ export default function TermsPage() {
           { label: "Address", value: orToBeAdded(BUSINESS.address) },
           { label: "Email", value: orToBeAdded(BUSINESS.email) },
           { label: "Phone", value: orToBeAdded(BUSINESS.phone) },
-          { label: "Company registration", value: orToBeAdded(BUSINESS.registrationNumber) },
+          // { label: "Company registration", value: orToBeAdded(BUSINESS.registrationNumber) },
           { label: "VAT number", value: orToBeAdded(BUSINESS.vatNumber) },
         ]}
       />
