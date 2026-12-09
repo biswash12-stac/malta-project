@@ -5,10 +5,15 @@ import { BUSINESS, contactLines, orToBeAdded, type BusinessDetails } from "../li
 
 const empty: BusinessDetails = { name: "", address: "", email: "", phone: "", vatNumber: "" };
 
-test("business details start empty: nothing is invented", () => {
-  assert.deepEqual(Object.values(BUSINESS).filter((v) => v !== ""), []);
+test("business details show the client's real information", () => {
+  assert.deepEqual(contactLines(BUSINESS), [
+    { label: 'Business', value: 'Euro Smart' },
+    { label: 'Address', value: 'Triq it-truisti, San Pawl il-Bahar' },
+    { label: 'Email', value: 'gorakshyahamal@gmail.com' },
+    { label: 'Phone', value: '+356 79635699' },
+    { label: 'VAT number', value: 'MT18570125' }
+  ]);
 });
-
 test("contactLines skips every empty field", () => {
   assert.deepEqual(contactLines(empty), []);
 });
