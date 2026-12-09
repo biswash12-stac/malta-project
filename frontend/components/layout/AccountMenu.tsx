@@ -183,7 +183,7 @@ export default function AccountMenu({ user }: { user: User }) {
           <div className="w-64 overflow-hidden rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl shadow-black/20">
             <div className="border-b border-gray-200 px-4 py-3">
               {name && <p className="truncate text-sm font-semibold">{name}</p>}
-              <p className="truncate text-xs text-gray-600">{user.email}</p>
+              <p className="truncate font-semibold text-slate-700">{user.email}</p>
             </div>
 
             <div
@@ -199,22 +199,22 @@ export default function AccountMenu({ user }: { user: User }) {
                 role="menuitem"
                 tabIndex={-1}
                 onClick={() => setOpen(false)}
-                className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium outline-none transition hover:bg-gray-100 focus-visible:bg-gray-100"
+                className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium outline-none transition bg-emerald-500 rounded text-white"
               >
-                <UserRound size={17} aria-hidden="true" className="text-gray-600" />
+                <UserRound size={17} aria-hidden="true"  />
                 My Profile
               </Link>
               <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={logOut}
-                disabled={busy}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-red-700 outline-none transition hover:bg-red-50 focus-visible:bg-red-50 disabled:cursor-wait disabled:opacity-60"
-              >
-                <LogOut size={17} aria-hidden="true" />
-                {busy ? "Logging out..." : "Logout"}
-              </button>
+  type="button"
+  role="menuitem"
+  tabIndex={-1}
+  onClick={logOut}
+  disabled={busy}
+  className="flex w-full items-center justify-center gap-3 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-medium text-white outline-none transition hover:bg-emerald-600 focus-visible:bg-emerald-600 disabled:cursor-wait disabled:opacity-60"
+>
+  <LogOut size={17} aria-hidden="true" />
+  {busy ? "Logging out..." : "Logout"}
+</button>
             </div>
 
             {error && (
@@ -254,15 +254,15 @@ export function MobileAccountSection({ user, onDone }: { user: User; onDone: () 
           <UserRound size={17} aria-hidden="true" />
           My Profile
         </Link>
-        <button
-          type="button"
-          onClick={logOut}
-          disabled={busy}
-          className="flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-[#444] text-sm font-semibold text-white transition hover:border-red-400 hover:text-red-300 disabled:cursor-wait disabled:opacity-60"
-        >
-          <LogOut size={17} aria-hidden="true" />
-          {busy ? "Logging out..." : "Logout"}
-        </button>
+     <button
+  type="button"
+  onClick={logOut}
+  disabled={busy}
+  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-wait disabled:opacity-60"
+>
+  <LogOut size={17} aria-hidden="true" />
+  {busy ? "Logging out..." : "Logout"}
+</button>
       </div>
 
       {error && (
