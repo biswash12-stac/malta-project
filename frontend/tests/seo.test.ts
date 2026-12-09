@@ -72,7 +72,7 @@ test("productJsonLd leaves out an empty image list and description", () => {
 });
 
 test("storeJsonLd is a GroceryStore that only includes the business details that are filled in", () => {
-  const empty = storeJsonLd({ name: "", address: "", email: "", phone: "", registrationNumber: "", vatNumber: "" }, "Bazaar", "https://shop.example.mt");
+  const empty = storeJsonLd({ name: "", address: "", email: "", phone: "", vatNumber: "" }, "Bazaar", "https://shop.example.mt");
   assert.deepEqual(empty, {
     "@context": "https://schema.org",
     "@type": "GroceryStore",
