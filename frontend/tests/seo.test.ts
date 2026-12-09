@@ -93,7 +93,7 @@ test("storeJsonLd is a GroceryStore that only includes the business details that
   });
   assert.equal("address" in empty, false, "no placeholder address");
   assert.equal("telephone" in empty, false, "no placeholder phone");
-  const full = storeJsonLd({ name: "Shop Ltd", address: "1 Main St, Valletta", email: "a@b.mt", phone: "+356 1", registrationNumber: "", vatNumber: "MT1" }, "Bazaar", "https://shop.example.mt");
+  const full = storeJsonLd({ name: "Shop Ltd", address: "1 Main St, Valletta", email: "a@b.mt", phone: "+356 1", vatNumber: "MT1" }, "Bazaar", "https://shop.example.mt");
   assert.equal(full.name, "Shop Ltd");
   assert.equal(full.email, "a@b.mt");
   assert.equal(full.telephone, "+356 1");
