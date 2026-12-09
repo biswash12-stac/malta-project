@@ -75,7 +75,10 @@ export const validateProductForm = (
   const sku = normalizeSku(values.sku);
 
   if (!values.nameEn.trim()) errors.nameEn = "Enter the English name.";
-  if (!values.nameNp.trim()) errors.nameNp = "Enter the Nepali name.";
+  // if (!values.nameNp.trim()) errors.nameNp = "Enter the Nepali name.";
+  if (values.nameNp.trim() && values.nameNp.trim().length > 150) {
+  errors.nameNp = "Nepali name must be 150 characters or less.";
+}
   if (!values.category) errors.category = "Choose a category.";
   if (!values.unit.trim()) errors.unit = "Enter the unit, for example 1 kg or 500 ml.";
   if (sku && !SKU_PATTERN.test(sku)) {
