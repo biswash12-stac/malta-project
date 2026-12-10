@@ -38,19 +38,19 @@ const footerGroups = [
   },
 ];
 
-const ICONS: Record<string, typeof Phone> = {
-  Business: Building2,
-  Address: MapPin,
-  Email: Mail,
-  Phone,
-  "Company registration": FileText,
-  "VAT number": Receipt,
-};
+// const ICONS: Record<string, typeof Phone> = {
+//   Business: Building2,
+//   Address: MapPin,
+//   Email: Mail,
+//   Phone,
+//   "Company registration": FileText,
+//   "VAT number": Receipt,
+// };
 
 export default function Footer() {
   // Same brand as the header and page titles (lib/site.ts): the business name once set, "HamalBazar" until then.
   const brand = SITE_NAME;
-  const contacts = contactLines();
+  // const contacts = contactLines();
 
   return (
     <footer className="w-full">
@@ -64,10 +64,10 @@ export default function Footer() {
               </Link>
 
               <p className="mt-4 max-w-xs text-sm leading-6 text-gray-400">
-                Nepali and South Asian groceries and everyday essentials, delivered across Malta. Pay cash on delivery.
+                Nepali and South Asian groceries and everyday essentials, delivered across Malta and Gozo. Pay cash on delivery.
               </p>
 
-              {contacts.length > 0 && (
+              {/* {contacts.length > 0 && (
                 <ul className="mt-5 space-y-3 text-xs text-gray-400">
                   {contacts.map(({ label, value }) => {
                     const Icon = ICONS[label] ?? FileText;
@@ -91,7 +91,7 @@ export default function Footer() {
                     );
                   })}
                 </ul>
-              )}
+              )} */}
             </div>
 
             {footerGroups.map((group) => (

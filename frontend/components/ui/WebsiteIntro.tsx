@@ -176,7 +176,7 @@ export default function WebsiteIntro() {
     { scope: containerRef }
   );
 
-  const letters = ["B", "A", "Z", "A", "A", "R"];
+  const letters = ["H", "A", "M", "A", "L", " ", "B", "A", "Z", "A", "R"];
 
   return (
     <div ref={containerRef} className="website-intro">
@@ -212,7 +212,7 @@ export default function WebsiteIntro() {
       </div>
 
       <div className="intro-corner intro-corner-left">
-        BAZAAR © 2026
+      HAMAL BAZAR © 2026
       </div>
     </div>
   );

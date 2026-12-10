@@ -13,7 +13,7 @@ export type BusinessDetails = {
 };
 
 export const BUSINESS: BusinessDetails = {
-  name: "Hamal Bazar",
+  name: "Euro Mart",
   address: "Triq it-truisti, San Pawl il-Bahar",
   email: "gorakshyahamal@gmail.com",
   phone: "+356 79635699",

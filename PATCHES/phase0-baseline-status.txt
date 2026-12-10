@@ -1,0 +1,124 @@
+ M .github/workflows/ci.yml
+ M .gitignore
+ M CLAUDE.md
+ M backend/API.md
+ M backend/PROGRESS.md
+ M backend/src/modules/products/product.schema.ts
+ M backend/src/modules/products/product.service.ts
+ M backend/tests/catalog-models.test.ts
+ M backend/tests/products.test.ts
+ M documentV1/memory.md
+ M frontend/.gitignore
+ M frontend/AGENTS.md
+ M frontend/app/(auth)/forgot-password/page.tsx
+ M frontend/app/(auth)/login/page.tsx
+ M frontend/app/(auth)/register/page.tsx
+ M frontend/app/(store)/account/page.tsx
+ M frontend/app/(store)/cart/page.tsx
+ M frontend/app/(store)/categories/page.tsx
+ M frontend/app/(store)/checkout/page.tsx
+ M frontend/app/(store)/offers/page.tsx
+ M frontend/app/(store)/order-confirmation/page.tsx
+ M frontend/app/(store)/orders/page.tsx
+ M frontend/app/(store)/page.tsx
+ M frontend/app/(store)/products/[id]/page.tsx
+ M frontend/app/(store)/products/page.tsx
+ M frontend/app/(store)/wishlist/page.tsx
+ M frontend/app/admin/categories/[id]/edit/page.tsx
+ M frontend/app/admin/categories/add/page.tsx
+ M frontend/app/admin/categories/page.tsx
+ M frontend/app/admin/layout.tsx
+ M frontend/app/admin/orders/page.tsx
+ M frontend/app/admin/page.tsx
+ M frontend/app/admin/products/[id]/edit/page.tsx
+ M frontend/app/admin/products/add/page.tsx
+ M frontend/app/admin/products/page.tsx
+ M frontend/app/admin/settings/page.tsx
+ M frontend/app/globals.css
+ M frontend/components/admin/categories/CategoryForm.tsx
+ M frontend/components/admin/categories/DeleteCategoryDialog.tsx
+ M frontend/components/admin/products/DeleteProductDialog.tsx
+ M frontend/components/admin/products/ProductForm.tsx
+ M frontend/components/admin/products/ProductImageUpload.tsx
+ D frontend/components/auth/LoginForm.tsx
+ M frontend/components/layout/ClientTestimonials.tsx
+ M frontend/components/layout/FeaturedProducts.tsx
+ M frontend/components/layout/Footer.tsx
+ M frontend/components/layout/HeroSlider.tsx
+ M frontend/components/layout/Navbar.tsx
+ M frontend/components/layout/ShopByCategory.tsx
+ M frontend/components/product/ProductCard.tsx
+ M frontend/context/AuthContext.tsx
+ D frontend/data/products.ts
+ D frontend/hooks/useProducts.ts
+ D frontend/lib/category-storage.ts
+ D frontend/lib/order-storage.ts
+ D frontend/lib/product-storage.ts
+ M frontend/lib/shop-storage.ts
+ M frontend/package.json
+ M frontend/services/auth.services.ts
+ M frontend/tsconfig.json
+ M frontend/types/auth.ts
+ M frontend/types/category.ts
+ M frontend/types/order.ts
+ M frontend/types/product.ts
+?? .archify/architecture-malta-system-20261113-223005/candidate.json
+?? .archify/architecture-malta-system-20261113-223005/malta-architecture.browser-check.json
+?? .archify/architecture-malta-system-20261113-223005/malta-architecture.delivery.json
+?? .archify/architecture-malta-system-20261113-223005/malta-architecture.finalize-summary.json
+?? .archify/architecture-malta-system-20261113-223005/malta-architecture.finalize.json
+?? .archify/architecture-malta-system-20261113-223005/malta-architecture.html
+?? .claude/CLAUDE.md
+?? .claude/settings.json
+?? .claude/settings.json.graphify-bak
+?? .claude/skills/graphify/.graphify_version
+?? .claude/skills/graphify/SKILL.md
+?? .claude/skills/graphify/references/add-watch.md
+?? .claude/skills/graphify/references/exports.md
+?? .claude/skills/graphify/references/extraction-spec.md
+?? .claude/skills/graphify/references/github-and-merge.md
+?? .claude/skills/graphify/references/hooks.md
+?? .claude/skills/graphify/references/query.md
+?? .claude/skills/graphify/references/transcribe.md
+?? .claude/skills/graphify/references/update.md
+?? .vscode/settings.json
+?? BACKEND_FRONTEND_GAP_ANALYSIS.md
+?? FRONTEND_PROGRESS.md
+?? PATCHES/phase0-baseline-status.txt
+?? PATCHES/phase0-baseline.diff
+?? UX_REVIEW.md
+?? frontend/.env.example
+?? frontend/app/(auth)/reset-password/page.tsx
+?? frontend/components/catalog/ProductCatalog.tsx
+?? frontend/components/layout/HomeOffers.tsx
+?? frontend/lib/api/client.ts
+?? frontend/lib/api/query.ts
+?? frontend/lib/api/server-request.ts
+?? frontend/lib/api/server.ts
+?? frontend/lib/checkout.ts
+?? frontend/lib/delivery.ts
+?? frontend/lib/money.ts
+?? frontend/lib/navigation.ts
+?? frontend/lib/order-display.ts
+?? frontend/lib/pagination.ts
+?? frontend/lib/search.ts
+?? frontend/lib/upload.ts
+?? frontend/services/admin.services.ts
+?? frontend/services/catalog.services.ts
+?? frontend/services/order.services.ts
+?? frontend/tests/admin-helpers.test.ts
+?? frontend/tests/api-client.test.ts
+?? frontend/tests/catalog-services.test.ts
+?? frontend/tests/checkout.test.ts
+?? frontend/tests/delivery.test.ts
+?? frontend/tests/helpers/browser-fetch.ts
+?? frontend/tests/integration/admin.integration.test.ts
+?? frontend/tests/integration/auth.integration.test.ts
+?? frontend/tests/integration/store.integration.test.ts
+?? frontend/tests/navigation.test.ts
+?? frontend/tests/order-display.test.ts
+?? frontend/tests/pagination.test.ts
+?? frontend/tests/search.test.ts
+?? frontend/tests/shop-storage.test.ts
+?? frontend/types/api.ts
+?? skills.md

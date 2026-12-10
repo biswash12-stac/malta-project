@@ -33,7 +33,7 @@ export const SITE_URL = siteUrlFrom(process.env.NEXT_PUBLIC_SITE_URL);
 
 // The brand name shown in titles until the business name is filled in (lib/business.ts).
 // The shop's brand (owner decision, 2026-12-04): every page, title, image and email display reads it here.
-export const SITE_NAME = BUSINESS.name.trim() || "HamalBazar";
+export const SITE_NAME = "HamalBazar";
 
 export const SITE_DESCRIPTION =
   "Nepali and South Asian groceries, spices, snacks and household essentials, delivered across Malta. Pay cash on delivery.";
