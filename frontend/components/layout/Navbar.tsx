@@ -330,23 +330,25 @@ function NavbarContent() {
           : "border-slate-200/70"
       }`}
     >
-      <nav className="relative mx-auto flex h-19 max-w-[1600px] items-center justify-between px-4 sm:px-6 md:px-10">
+      {/* Adjusted padding: px-3 on mobile to ensure the menu button fits. Increased height to fit larger logo. */}
+      <nav className="relative mx-auto flex h-20 max-w-[1600px] items-center justify-between px-3 sm:h-24 sm:px-6 md:px-10">
         <Link
           ref={logoRef}
           href="/"
           aria-label={`${SITE_NAME} home`}
-          className="mr-4 flex shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+          className="mr-2 flex shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 sm:mr-4"
         >
-         <div className="flex h-16 w-32 items-center sm:w-44">
-  <Image
-    src="/hamalBazarlogo.png"
-    alt={SITE_NAME}
-    width={200}
-    height={106}
-    className="h-full w-full object-contain object-left"
-    priority
-  />
-</div>
+          {/* Increased logo sizes across breakpoints */}
+          <div className="flex h-16 w-32 items-center sm:h-20 sm:w-44 md:h-24 md:w-56">
+            <Image
+              src="/hamalBazarlogo.png"
+              alt={SITE_NAME}
+              width={200}
+              height={106}
+              className="h-full w-full object-contain object-left"
+              priority
+            />
+          </div>
         </Link>
 
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1 px-4 lg:flex xl:gap-2">
@@ -380,7 +382,7 @@ function NavbarContent() {
           })}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2">
           <div ref={searchRef} className="relative">
             <div
               ref={(element) => {
@@ -407,9 +409,9 @@ function NavbarContent() {
             {searchOpen && (
               <div
                 ref={searchDropdownRef}
-                // Phones: full width under the header (the icon isn't at the screen edge). Larger screens:
+                // Phones: full width under the header (adjusted top to match new navbar height). Larger screens:
                 // a panel under the icon.
-                className="fixed inset-x-4 top-[88px] z-[100] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+16px)] sm:w-[min(90vw,440px)]"
+                className="fixed inset-x-4 top-[92px] z-[100] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl shadow-slate-900/10 sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+16px)] sm:w-[min(90vw,440px)] sm:top-[calc(100%+16px)]"
               >
                 <form
                   onSubmit={handleSearchSubmit}
@@ -644,10 +646,11 @@ function NavbarContent() {
               <Link
                 href="/login"
                 aria-label="Login"
-                className="flex items-center gap-2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+                /* Adjusted padding and text hidden on mobile */
+                className="flex items-center justify-center gap-2 rounded-full bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 sm:px-5"
               >
                 <UserRound size={18} />
-                <span>Login</span>
+                <span className="hidden sm:inline">Login</span>
               </Link>
             )}
           </div>
@@ -662,7 +665,7 @@ function NavbarContent() {
               setSearchOpen(false);
               setMenuOpen((open) => !open);
             }}
-            className={`${iconButton} lg:hidden ${menuOpen ? "bg-emerald-50 text-emerald-700" : ""}`}
+            className={`${iconButton} shrink-0 lg:hidden ${menuOpen ? "bg-emerald-50 text-emerald-700" : ""}`}
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -710,7 +713,7 @@ export default function Navbar() {
   return (
     <Suspense
       fallback={
-        <header className="sticky top-0 z-50 h-[76px] w-full border-b border-slate-200 bg-white" />
+        <header className="sticky top-0 z-50 h-[80px] w-full border-b border-slate-200 bg-white sm:h-[96px]" />
       }
     >
       <NavbarContent />

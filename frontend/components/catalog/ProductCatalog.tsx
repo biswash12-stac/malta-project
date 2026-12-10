@@ -6,6 +6,7 @@
 // are hidden until it does (decision Q1, 2026-11-18).
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import ProductImage from "@/components/ui/ProductImage";
 import { useSearchParams } from "next/navigation";
@@ -264,18 +265,31 @@ export default function ProductCatalog({ initial }: { initial?: CatalogInitial }
 
   return (
     <main ref={pageRef} className="min-h-screen bg-[#FBF7EF] text-[#1F1A14]">
-      {/* Compact page header: the catalogue and the first row of products are visible without scrolling.
-          Search lives in the navbar (it opens /products?search=...). */}
-      <section className="bg-[#0E3B26] px-5 py-8 text-[#FBF7EF] sm:px-8 sm:py-10">
-        <div className="mx-auto max-w-[1440px]">
+      {/* Updated Header Section with Image Background */}
+      <section className="relative w-full overflow-hidden bg-[#0E3B26] px-5 py-12 text-[#FBF7EF] sm:px-8 sm:py-16 md:py-20">
+        {/* Background Image */}
+        <Image
+          src="/images/shopbaner.jpg" // <--- Updated to your exact file name and extension
+          alt="Nepali groceries and spices"
+          fill
+          priority
+          className="absolute inset-0 z-0 object-cover object-center"
+        />
+        
+        {/* Dark Gradient Overlay for Text Readability */}
+        <div className="absolute inset-0 z-10 bg-gradient-to-r from-[#0E3B26]/95 via-[#0E3B26]/80 to-transparent" />
+
+        {/* Text Content */}
+        <div className="relative z-20 mx-auto max-w-[1440px]">
           <p className="products-hero-title text-3xl font-black tracking-[-0.04em] sm:text-4xl">
             Good things. <span className="text-[#F2B53A]">Better living.</span>
           </p>
-          <p className="products-hero-description mt-2 max-w-2xl text-sm leading-6 text-[#D9E4DC] sm:text-base">
-            Nepali and South Asian groceries, spices, snacks and household essentials, delivered across Malta.
+          <p className="products-hero-description mt-3 max-w-2xl text-sm leading-6 text-[#D9E4DC] sm:text-base">
+            Nepali and South Asian groceries, spices, snacks and household essentials, delivered across Malta and Gozo.
           </p>
         </div>
       </section>
+
       <section id={CATALOG_RESULTS_ID} className="mx-auto max-w-[1440px] scroll-mt-24 px-5 pb-24 pt-6 sm:px-8 md:pb-10 lg:py-10">
         <div className="products-toolbar mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
