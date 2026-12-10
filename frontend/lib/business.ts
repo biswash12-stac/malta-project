@@ -15,7 +15,7 @@ export type BusinessDetails = {
 export const BUSINESS: BusinessDetails = {
   name: "Euro Mart",
   address: "Triq it-truisti, San Pawl il-Bahar",
-  email: "gorakshyahamal@gmail.com",
+  email: "Eurosmart70@gmail.com",
   phone: "+356 79635699",
   // registrationNumber: "",
   vatNumber: "MT18570125",
