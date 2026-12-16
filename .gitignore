@@ -55,3 +55,6 @@ backend/wipe-*.js
 *.ai
 
 backend/bathroomimage.js
+
+# one-off seed script
+newseed.mjs
