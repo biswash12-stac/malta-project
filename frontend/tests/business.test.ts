@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { BUSINESS, contactLines, orToBeAdded, type BusinessDetails } from "../lib/business.ts";
@@ -9,7 +9,7 @@ test("business details show the client's real information", () => {
   assert.deepEqual(contactLines(BUSINESS), [
     { label: 'Business', value: BUSINESS.name },
     { label: 'Address', value: 'Triq it-truisti, San Pawl il-Bahar' },
-    { label: 'Email', value: 'gorakshyahamal@gmail.com' },
+    { label: 'Email', value: 'Eurosmart70@gmail.com' },
     { label: 'Phone', value: '+356 79635699' },
     { label: 'VAT number', value: 'MT18570125' }
   ]);
@@ -35,3 +35,4 @@ test("orToBeAdded marks a missing value instead of inventing one", () => {
   assert.equal(orToBeAdded("  "), "to be added");
   assert.equal(orToBeAdded("Shop Ltd"), "Shop Ltd");
 });
+
