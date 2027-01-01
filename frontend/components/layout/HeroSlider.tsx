@@ -28,7 +28,7 @@ const slides: Slide[] = [
     highlight: "Hamal Bazar",
     subtitle: "Bringing the authentic taste of Nepal to Malta and Gozo.",
     buttonText: "Explore Now",
-    image: "/images/banner2.AVIF",
+    image: "/images/banner2.avif",
     imageAlt: "Snow-capped Himalayan peaks above colourful Nepali prayer flags",
     link: "/products",
     background:
@@ -42,7 +42,7 @@ const slides: Slide[] = [
     highlight: "deals",
     subtitle: "Get authentic Nepali product in Malta and Gozo.",
     buttonText: "Buy Now",
-    image: "/images/pashupati.AVIF",
+    image: "/images/pashupati.avif",
     imageAlt: "Nepali grocery essentials on special offer at Hamal Bazar",
     link: "/products",
     // Changed background to a rich blue gradient so the white text is visible
